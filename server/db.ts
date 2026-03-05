@@ -1,11 +1,11 @@
-import { eq } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, users, reports, reportSections, type Report, type InsertReport, type InsertReportSection } from "../drizzle/schema";
 import { ENV } from './_core/env';
+import { PROMPT_EXECUTION_ORDER, PROMPT_META } from "../shared/types";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
-// Lazily create the drizzle instance so local tooling can run without a DB.
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
@@ -89,4 +89,93 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+// ==================== Report CRUD ====================
+
+export async function createReport(data: Omit<InsertReport, "id" | "createdAt" | "updatedAt">): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.insert(reports).values(data);
+  const reportId = result[0].insertId;
+
+  // Create all 17 sections in pending state
+  const sectionValues: InsertReportSection[] = PROMPT_EXECUTION_ORDER.map((promptNum) => {
+    const meta = PROMPT_META[promptNum];
+    return {
+      reportId,
+      promptNumber: promptNum,
+      title: meta.title,
+      chapterLabel: meta.chapterLabel,
+      status: "pending" as const,
+    };
+  });
+
+  await db.insert(reportSections).values(sectionValues);
+  return reportId;
+}
+
+export async function getReportById(reportId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.select().from(reports).where(eq(reports.id, reportId)).limit(1);
+  return result.length > 0 ? result[0] : null;
+}
+
+export async function getReportsByUserId(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.select().from(reports).where(eq(reports.userId, userId)).orderBy(desc(reports.createdAt));
+}
+
+export async function getReportSections(reportId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.select().from(reportSections).where(eq(reportSections.reportId, reportId));
+}
+
+export async function updateReportStatus(reportId: number, status: Report["status"], currentPromptIndex?: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const updateData: Record<string, unknown> = { status };
+  if (currentPromptIndex !== undefined) {
+    updateData.currentPromptIndex = currentPromptIndex;
+  }
+  await db.update(reports).set(updateData).where(eq(reports.id, reportId));
+}
+
+export async function updateSectionContent(sectionId: number, content: string, status: "completed" | "error", errorMessage?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db.update(reportSections).set({
+    content,
+    status,
+    errorMessage: errorMessage || null,
+  }).where(eq(reportSections.id, sectionId));
+}
+
+export async function updateSectionStatus(sectionId: number, status: "pending" | "generating" | "completed" | "error") {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db.update(reportSections).set({ status }).where(eq(reportSections.id, sectionId));
+}
+
+export async function deleteReport(reportId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db.delete(reportSections).where(eq(reportSections.reportId, reportId));
+  await db.delete(reports).where(eq(reports.id, reportId));
+}
+
+export async function updateReportQualityCheck(reportId: number, results: unknown) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db.update(reports).set({ qualityCheckResults: results }).where(eq(reports.id, reportId));
+}

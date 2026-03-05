@@ -1,17 +1,7 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { int, mysqlEnum, mysqlTable, text, timestamp, varchar, json, boolean } from "drizzle-orm/mysql-core";
 
-/**
- * Core user table backing auth flow.
- * Extend this file with additional tables as your product grows.
- * Columns use camelCase to match both database fields and generated types.
- */
 export const users = mysqlTable("users", {
-  /**
-   * Surrogate primary key. Auto-incremented numeric value managed by the database.
-   * Use this for relations between tables.
-   */
   id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
@@ -25,4 +15,46 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+export const reports = mysqlTable("reports", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  /** Report variables */
+  industryNameCn: varchar("industryNameCn", { length: 200 }).notNull(),
+  industryNameEn: varchar("industryNameEn", { length: 200 }).notNull(),
+  hsCode: varchar("hsCode", { length: 20 }),
+  reportType: mysqlEnum("reportType", ["domestic", "overseas"]).notNull(),
+  targetRegion: varchar("targetRegion", { length: 500 }).notNull(),
+  companyName: varchar("companyName", { length: 200 }).notNull(),
+  /** Status */
+  status: mysqlEnum("status", ["draft", "generating", "completed", "error"]).default("draft").notNull(),
+  currentPromptIndex: int("currentPromptIndex").default(0),
+  /** Quality check results stored as JSON */
+  qualityCheckResults: json("qualityCheckResults"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Report = typeof reports.$inferSelect;
+export type InsertReport = typeof reports.$inferInsert;
+
+export const reportSections = mysqlTable("reportSections", {
+  id: int("id").autoincrement().primaryKey(),
+  reportId: int("reportId").notNull(),
+  /** Prompt number: 0,1,2,...,16 */
+  promptNumber: int("promptNumber").notNull(),
+  /** Section title for display */
+  title: varchar("title", { length: 300 }).notNull(),
+  /** Chapter label e.g. "1.1", "2.3", "Executive Summary" */
+  chapterLabel: varchar("chapterLabel", { length: 50 }).notNull(),
+  /** Generated content in Markdown */
+  content: text("content"),
+  /** Status of this section */
+  status: mysqlEnum("status", ["pending", "generating", "completed", "error"]).default("pending").notNull(),
+  /** Error message if generation failed */
+  errorMessage: text("errorMessage"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ReportSection = typeof reportSections.$inferSelect;
+export type InsertReportSection = typeof reportSections.$inferInsert;
