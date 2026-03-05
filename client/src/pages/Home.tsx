@@ -21,6 +21,7 @@ function ReportForm({
   isPending,
   submitLabel,
   submitIcon,
+  defaultMode = "full",
 }: {
   onSubmit: (form: {
     industryNameCn: string;
@@ -29,10 +30,12 @@ function ReportForm({
     reportType: "domestic" | "overseas";
     targetRegion: string;
     companyName: string;
+    reportMode: "quick" | "full";
   }) => void;
   isPending: boolean;
   submitLabel: string;
   submitIcon: React.ReactNode;
+  defaultMode?: "quick" | "full";
 }) {
   const search = useSearch();
   const params = new URLSearchParams(search);
@@ -44,6 +47,7 @@ function ReportForm({
     reportType: (params.get("type") || "") as "domestic" | "overseas" | "",
     targetRegion: params.get("region") || "",
     companyName: params.get("company") || "",
+    reportMode: defaultMode as "quick" | "full",
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -106,7 +110,7 @@ function ReportForm({
         <CardHeader className="border-b border-border/20 pb-4">
           <CardTitle className="text-lg">报告变量配置</CardTitle>
           <CardDescription className="text-xs">
-            这些变量将贯穿整份报告的 17 个章节，确保内容一致性
+            填写报告变量并选择生成模式，确保内容一致性
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-6">
@@ -220,6 +224,57 @@ function ReportForm({
               />
             </div>
 
+            {/* Report mode selection */}
+            <div className="space-y-3">
+              <Label className="text-sm text-muted-foreground">报告模式</Label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, reportMode: "quick" })}
+                  className={`relative p-4 rounded-xl border text-left transition-all ${
+                    form.reportMode === "quick"
+                      ? "border-primary/50 bg-primary/5 ring-1 ring-primary/20"
+                      : "border-border/30 bg-muted/20 hover:border-border/50"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <Zap className={`h-4 w-4 ${form.reportMode === "quick" ? "text-primary" : "text-muted-foreground"}`} />
+                    <span className={`text-sm font-semibold ${form.reportMode === "quick" ? "text-primary" : ""}`}>简版报告</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    6 个核心章节 · 约 1 分钟<br />适合快速了解市场概况
+                  </p>
+                  {form.reportMode === "quick" && (
+                    <div className="absolute top-2 right-2">
+                      <CheckCircle2 className="h-4 w-4 text-primary" />
+                    </div>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, reportMode: "full" })}
+                  className={`relative p-4 rounded-xl border text-left transition-all ${
+                    form.reportMode === "full"
+                      ? "border-primary/50 bg-primary/5 ring-1 ring-primary/20"
+                      : "border-border/30 bg-muted/20 hover:border-border/50"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <FileText className={`h-4 w-4 ${form.reportMode === "full" ? "text-primary" : "text-muted-foreground"}`} />
+                    <span className={`text-sm font-semibold ${form.reportMode === "full" ? "text-primary" : ""}`}>完整版报告</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    17 个章节 · 约 3 分钟<br />深度分析，全面决策支撑
+                  </p>
+                  {form.reportMode === "full" && (
+                    <div className="absolute top-2 right-2">
+                      <CheckCircle2 className="h-4 w-4 text-primary" />
+                    </div>
+                  )}
+                </button>
+              </div>
+            </div>
+
             <div className="flex justify-end pt-6 border-t border-border/20">
               <Button
                 type="submit"
@@ -305,6 +360,7 @@ function LandingPage() {
             isPending={createGuest.isPending}
             submitLabel="免费生成报告"
             submitIcon={<Sparkles className="h-4 w-4 mr-2" />}
+            defaultMode="quick"
           />
 
           <p className="text-xs text-center text-muted-foreground/50">
@@ -482,7 +538,7 @@ function AuthenticatedHome() {
           <span className="gradient-text">新建行业报告</span>
         </h1>
         <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-          填写以下变量信息，系统将自动生成完整的行业线上营销机会洞察报告（共 17 个章节）
+          填写变量信息并选择报告模式，系统将自动生成行业线上营销机会洞察报告
         </p>
       </div>
 
@@ -491,6 +547,7 @@ function AuthenticatedHome() {
         isPending={createReport.isPending}
         submitLabel="创建报告"
         submitIcon={<Sparkles className="h-4 w-4 mr-2" />}
+        defaultMode="full"
       />
     </div>
   );

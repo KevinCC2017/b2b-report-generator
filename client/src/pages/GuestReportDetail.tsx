@@ -110,8 +110,9 @@ export default function GuestReportDetail({ params }: { params: { id: string } }
 
   const { report, sections } = data;
   const completedCount = sections.filter((s: any) => s.status === "completed").length;
-  const totalCount = PROMPT_EXECUTION_ORDER.length;
-  const progress = Math.round((completedCount / totalCount) * 100);
+  const totalCount = sections.length;
+  const progress = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+  const isQuickMode = (report as any).reportMode === "quick";
   const isGenerating = report.status === "generating";
   const isCompleted = report.status === "completed";
   const reportTypeLabel = report.reportType === "domestic" ? "国内营销" : "出海营销";
@@ -137,6 +138,13 @@ export default function GuestReportDetail({ params }: { params: { id: string } }
             </Button>
             <div className="h-4 w-px bg-border/30" />
             <span className="text-sm font-medium gradient-text">{report.industryNameCn} · {reportTypeLabel}</span>
+            <span className={`ml-1 inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium ${
+              isQuickMode 
+                ? "bg-amber-500/10 text-amber-400 border border-amber-500/20" 
+                : "bg-primary/10 text-primary border border-primary/20"
+            }`}>
+              {isQuickMode ? "简版" : "完整版"}
+            </span>
           </div>
           <div className="flex items-center gap-2">
             {isCompleted && (
@@ -191,7 +199,9 @@ export default function GuestReportDetail({ params }: { params: { id: string } }
             <Progress value={progress} className="h-2" />
             {isGenerating && (
               <p className="text-xs text-muted-foreground/60 mt-2">
-                预计剩余 {Math.max(1, Math.round((totalCount - completedCount) * 0.5))} 分钟 · 生成过程中请勿关闭页面
+                {isQuickMode 
+                  ? "简版模式：章节并行生成中，预计约 1 分钟完成 · 请勿关闭页面" 
+                  : `完整版模式：预计剩余 ${Math.max(1, Math.round((totalCount - completedCount) * 0.3))} 分钟 · 请勿关闭页面`}
               </p>
             )}
           </CardContent>

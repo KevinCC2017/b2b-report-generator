@@ -142,6 +142,13 @@ export default function ReportDetail() {
           <p className="text-sm text-muted-foreground mt-1.5">
             {report.targetRegion} · {report.companyName} · {report.industryNameEn}
             {report.hsCode ? ` · HS: ${report.hsCode}` : ""}
+            <span className={`ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+              (report as any).reportMode === "quick" 
+                ? "bg-amber-500/10 text-amber-400 border border-amber-500/20" 
+                : "bg-primary/10 text-primary border border-primary/20"
+            }`}>
+              {(report as any).reportMode === "quick" ? "简版" : "完整版"}
+            </span>
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -205,7 +212,9 @@ export default function ReportDetail() {
         </div>
         {report.status === "generating" && (
           <p className="text-xs text-muted-foreground mt-2">
-            正在生成中，每个章节约需 30-60 秒，请耐心等待...
+            {(report as any).reportMode === "quick" 
+              ? "简版模式：章节并行生成中，预计约 1 分钟完成..." 
+              : "完整版模式：章节分批并行生成中，预计约 3 分钟完成..."}
           </p>
         )}
       </div>

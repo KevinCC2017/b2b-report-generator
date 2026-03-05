@@ -16,8 +16,38 @@ export interface ReportVariables {
   companyName: string;
 }
 
+/** Report generation mode */
+export type ReportMode = "quick" | "full";
+
 /** Prompt execution order: #0 init → #2-#16 chapters → #1 summary (last) */
 export const PROMPT_EXECUTION_ORDER = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 1] as const;
+
+/**
+ * Quick mode: 6 core chapters only, all parallel except summary last
+ * Batch 1 (parallel): #2 市场规模, #3 地区需求, #4 优先级矩阵, #13 营销策略, #15 行动路线图
+ * Batch 2 (sequential): #1 执行摘要 (needs context from batch 1)
+ */
+export const QUICK_MODE_PROMPTS = [2, 3, 4, 13, 15, 1] as const;
+export const QUICK_MODE_PARALLEL_BATCH: readonly number[] = [2, 3, 4, 13, 15];
+export const QUICK_MODE_FINAL: readonly number[] = [1];
+
+/**
+ * Full mode: all 17 chapters, parallelized in batches
+ * Batch 1 (sequential): #0 初始化
+ * Batch 2 (parallel): #2-#12 (11 chapters, data & analysis)
+ * Batch 3 (parallel): #13-#16 (4 chapters, strategy & appendix, depend on batch 2)
+ * Batch 4 (sequential): #1 执行摘要 (needs all context)
+ */
+export const FULL_MODE_BATCH_1: readonly number[] = [0];
+export const FULL_MODE_BATCH_2: readonly number[] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+export const FULL_MODE_BATCH_3: readonly number[] = [13, 14, 15, 16];
+export const FULL_MODE_BATCH_4: readonly number[] = [1];
+
+/** Get execution order for a given mode */
+export function getExecutionOrder(mode: ReportMode): readonly number[] {
+  if (mode === "quick") return QUICK_MODE_PROMPTS;
+  return PROMPT_EXECUTION_ORDER;
+}
 
 /** Prompt metadata for display */
 export const PROMPT_META: Record<number, { title: string; chapterLabel: string; description: string }> = {

@@ -47,3 +47,15 @@
 - [x] Frontend: Add developer credit "Kevin Zhu" in sidebar footer
 - [x] Frontend: Add version release history dropdown in top-right corner
 - [x] Tests: PDF generation and features tests (33 tests passing)
+- [x] Perf: 优化报告生成速度，目标3分钟内完成17章节
+- [x] Perf: 实现章节并行生成（分批并发）
+- [x] Perf: 缩短prompt模板长度，减少不必要的指令
+- [x] Perf: 降低maxTokens限制，减少单章节生成时间
+- [x] Perf: 减少上下文传递量，避免每章节携带全部历史
+- [x] Feature: 新增"简版"报告模式（精简章节，1分钟内完成）
+- [x] Feature: 简版章节选择（5-6个核心章节，并行生成）
+- [x] Feature: 完整版优化（分批并行生成，缩短上下文）
+- [x] Feature: 前端表单增加"简版/完整版"模式选择
+- [x] Feature: 前端进度页适配简版模式
+- [x] Feature: 数据库schema支持reportMode字段
+- [x] Tests: 并行生成引擎测试（46个测试全部通过）

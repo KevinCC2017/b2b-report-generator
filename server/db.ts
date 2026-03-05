@@ -2,7 +2,7 @@ import { eq, desc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { InsertUser, users, reports, reportSections, guestReports, guestReportSections, type Report, type InsertReport, type InsertReportSection, type InsertGuestReport, type InsertGuestReportSection } from "../drizzle/schema";
 import { ENV } from './_core/env';
-import { PROMPT_EXECUTION_ORDER, PROMPT_META } from "../shared/types";
+import { PROMPT_EXECUTION_ORDER, PROMPT_META, QUICK_MODE_PROMPTS, type ReportMode } from "../shared/types";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -156,8 +156,10 @@ export async function createReport(data: Omit<InsertReport, "id" | "createdAt" |
   const result = await db.insert(reports).values(data);
   const reportId = result[0].insertId;
 
-  // Create all 17 sections in pending state
-  const sectionValues: InsertReportSection[] = PROMPT_EXECUTION_ORDER.map((promptNum) => {
+  // Create sections based on report mode
+  const mode = (data.reportMode || "full") as ReportMode;
+  const promptList = mode === "quick" ? QUICK_MODE_PROMPTS : PROMPT_EXECUTION_ORDER;
+  const sectionValues: InsertReportSection[] = promptList.map((promptNum) => {
     const meta = PROMPT_META[promptNum];
     return {
       reportId,
@@ -255,8 +257,10 @@ export async function createGuestReport(data: Omit<InsertGuestReport, "id" | "cr
   const result = await db.insert(guestReports).values(data);
   const reportId = result[0].insertId;
 
-  // Create all 17 sections in pending state
-  const sectionValues: InsertGuestReportSection[] = PROMPT_EXECUTION_ORDER.map((promptNum) => {
+  // Create sections based on report mode
+  const mode = (data.reportMode || "full") as ReportMode;
+  const promptList = mode === "quick" ? QUICK_MODE_PROMPTS : PROMPT_EXECUTION_ORDER;
+  const sectionValues: InsertGuestReportSection[] = promptList.map((promptNum) => {
     const meta = PROMPT_META[promptNum];
     return {
       guestReportId: reportId,

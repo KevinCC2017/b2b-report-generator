@@ -27,6 +27,8 @@ export const reports = mysqlTable("reports", {
   reportType: mysqlEnum("reportType", ["domestic", "overseas"]).notNull(),
   targetRegion: varchar("targetRegion", { length: 500 }).notNull(),
   companyName: varchar("companyName", { length: 200 }).notNull(),
+  /** Report generation mode: quick (6 chapters) or full (17 chapters) */
+  reportMode: mysqlEnum("reportMode", ["quick", "full"]).default("full").notNull(),
   /** Status */
   status: mysqlEnum("status", ["draft", "generating", "completed", "error"]).default("draft").notNull(),
   currentPromptIndex: int("currentPromptIndex").default(0),
@@ -75,6 +77,8 @@ export const guestReports = mysqlTable("guestReports", {
   reportType: mysqlEnum("reportType", ["domestic", "overseas"]).notNull(),
   targetRegion: varchar("targetRegion", { length: 500 }).notNull(),
   companyName: varchar("companyName", { length: 200 }).notNull(),
+  /** Report generation mode: quick (6 chapters) or full (17 chapters) */
+  reportMode: mysqlEnum("reportMode", ["quick", "full"]).default("full").notNull(),
   /** Status */
   status: mysqlEnum("status", ["draft", "generating", "completed", "error"]).default("draft").notNull(),
   currentPromptIndex: int("currentPromptIndex").default(0),

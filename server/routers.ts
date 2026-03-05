@@ -29,7 +29,7 @@ import {
 import { callGemini, validateGeminiKey, type GeminiMessage } from "./gemini";
 import { invokeLLM, type Message as LLMMessage } from "./_core/llm";
 import { getPromptForSection, buildSystemMessage } from "./promptTemplates";
-import { PROMPT_EXECUTION_ORDER, PROMPT_META, type ReportVariables, type QualityIssue } from "../shared/types";
+import { PROMPT_EXECUTION_ORDER, PROMPT_META, type ReportVariables, type QualityIssue, type ReportMode, QUICK_MODE_PROMPTS, QUICK_MODE_PARALLEL_BATCH, QUICK_MODE_FINAL, FULL_MODE_BATCH_1, FULL_MODE_BATCH_2, FULL_MODE_BATCH_3, FULL_MODE_BATCH_4, getExecutionOrder } from "../shared/types";
 import { TRPCError } from "@trpc/server";
 import { markdownToStyledHtml } from "./pdfGenerator";
 
@@ -257,7 +257,7 @@ export const appRouter = router({
 
     /** Create guest report and start generation (uses built-in LLM / Manus credits) */
     createAndGenerate: publicProcedure
-      .input(reportVariablesSchema)
+      .input(reportVariablesSchema.extend({ reportMode: z.enum(["quick", "full"]).optional() }))
       .mutation(async ({ ctx, input }) => {
         const ip = getClientIp(ctx.req);
         const count = await getGuestReportCountByIp(ip);
@@ -269,6 +269,7 @@ export const appRouter = router({
           });
         }
 
+        const mode = input.reportMode || "quick";
         const reportId = await createGuestReport({
           ipAddress: ip,
           industryNameCn: input.industryNameCn,
@@ -277,6 +278,7 @@ export const appRouter = router({
           reportType: input.reportType,
           targetRegion: input.targetRegion,
           companyName: input.companyName,
+          reportMode: mode,
           status: "generating",
           currentPromptIndex: 0,
         });
@@ -376,10 +378,11 @@ export const appRouter = router({
   /** ==================== Authenticated Report Routes ==================== */
   report: router({
     create: protectedProcedure
-      .input(reportVariablesSchema)
+      .input(reportVariablesSchema.extend({ reportMode: z.enum(["quick", "full"]).optional() }))
       .mutation(async ({ ctx, input }) => {
         await requireApiKey(ctx.user.id);
 
+        const mode = input.reportMode || "full";
         const reportId = await createReport({
           userId: ctx.user.id,
           industryNameCn: input.industryNameCn,
@@ -388,6 +391,7 @@ export const appRouter = router({
           reportType: input.reportType,
           targetRegion: input.targetRegion,
           companyName: input.companyName,
+          reportMode: mode,
           status: "draft",
           currentPromptIndex: 0,
         });
@@ -612,11 +616,134 @@ function buildGeminiMessages(
   return messages;
 }
 
-/** Background function to generate all sections sequentially (authenticated, uses Gemini) */
+/** Get parallel batches for a given report mode */
+function getParallelBatches(mode: ReportMode): readonly number[][] {
+  if (mode === "quick") {
+    return [QUICK_MODE_PARALLEL_BATCH as unknown as number[], QUICK_MODE_FINAL as unknown as number[]];
+  }
+  return [
+    FULL_MODE_BATCH_1 as unknown as number[],
+    FULL_MODE_BATCH_2 as unknown as number[],
+    FULL_MODE_BATCH_3 as unknown as number[],
+    FULL_MODE_BATCH_4 as unknown as number[],
+  ];
+}
+
+/** Get maxTokens based on mode - quick mode uses smaller token limit for speed */
+function getMaxTokens(mode: ReportMode, promptNum: number): number {
+  if (mode === "quick") {
+    // Quick mode: shorter output for speed
+    return promptNum === 1 ? 2048 : 3072;
+  }
+  // Full mode: standard output
+  return 6144;
+}
+
+/** Build lighter context for parallel generation - only include brief summaries */
+function buildLightContext(
+  vars: ReportVariables,
+  section: { id: number; promptNumber: number; chapterLabel: string; title: string },
+  allSections: Array<{ id: number; promptNumber: number; chapterLabel: string; title: string; content: string | null; status: string }>,
+  mode: ReportMode
+): GeminiMessage[] {
+  const systemMsg = buildSystemMessage(vars);
+  const userPrompt = getPromptForSection(section.promptNumber, vars);
+
+  const messages: GeminiMessage[] = [
+    { role: "system", content: systemMsg },
+  ];
+
+  // For quick mode, skip context entirely for parallel batch (no prior sections)
+  // For full mode, include brief context from completed sections
+  const completedSections = allSections
+    .filter(s => s.status === "completed" && s.id !== section.id && s.content)
+    .sort((a, b) => a.promptNumber - b.promptNumber);
+
+  if (completedSections.length > 0) {
+    const maxContextChars = mode === "quick" ? 300 : 500;
+    const contextSummary = completedSections
+      .map(s => `### ${s.chapterLabel} ${s.title}\n${(s.content || "").slice(0, maxContextChars)}...`)
+      .join("\n\n");
+    messages.push({
+      role: "user",
+      content: `以下是已完成的报告章节摘要，请保持数据和结论的一致性：\n\n${contextSummary}`,
+    });
+    messages.push({
+      role: "assistant",
+      content: "好的，我将保持一致性继续撰写。",
+    });
+  }
+
+  // Add speed instruction for quick mode
+  if (mode === "quick") {
+    messages.push({
+      role: "user",
+      content: `${userPrompt}\n\n注意：请精炼输出，控制篇幅在800-1200字以内，重点突出核心数据和结论，减少冗余描述。`,
+    });
+  } else {
+    messages.push({ role: "user", content: userPrompt });
+  }
+
+  return messages;
+}
+
+/** Generate a batch of sections in parallel */
+async function generateBatchParallel(
+  sections: Array<{ id: number; promptNumber: number; chapterLabel: string; title: string; content: string | null; status: string }>,
+  batchPromptNums: number[],
+  allSections: Array<{ id: number; promptNumber: number; chapterLabel: string; title: string; content: string | null; status: string }>,
+  vars: ReportVariables,
+  mode: ReportMode,
+  callLLM: (messages: GeminiMessage[], maxTokens: number) => Promise<string>,
+  updateStatus: (sectionId: number, status: string) => Promise<void>,
+  updateContent: (sectionId: number, content: string, status: string, errorMessage?: string) => Promise<void>,
+) {
+  const batchSections = batchPromptNums
+    .map(pn => sections.find(s => s.promptNumber === pn))
+    .filter((s): s is NonNullable<typeof s> => !!s && !(s.status === "completed" && s.content));
+
+  if (batchSections.length === 0) return;
+
+  // Mark all as generating
+  await Promise.all(batchSections.map(s => updateStatus(s.id, "generating")));
+
+  // Generate all in parallel
+  const results = await Promise.allSettled(
+    batchSections.map(async (section) => {
+      const messages = buildLightContext(vars, section, allSections, mode);
+      const maxTokens = getMaxTokens(mode, section.promptNumber);
+      const content = await callLLM(messages, maxTokens);
+      return { section, content };
+    })
+  );
+
+  // Process results
+  for (const result of results) {
+    if (result.status === "fulfilled") {
+      const { section, content } = result.value;
+      await updateContent(section.id, content, "completed");
+      section.content = content;
+      section.status = "completed";
+    } else {
+      // Find which section failed
+      const idx = results.indexOf(result);
+      const section = batchSections[idx];
+      if (section) {
+        const errMsg = result.reason?.message || "Generation failed";
+        console.error(`[Section ${section.promptNumber} Error]`, errMsg);
+        await updateContent(section.id, "", "error", errMsg);
+        section.status = "error";
+      }
+    }
+  }
+}
+
+/** Background function to generate all sections with parallel batches (authenticated, uses Gemini) */
 async function generateAllSections(reportId: number, apiKey: string) {
   const report = await getReportById(reportId);
   if (!report) throw new Error("Report not found");
 
+  const mode = (report.reportMode || "full") as ReportMode;
   const vars: ReportVariables = {
     industryNameCn: report.industryNameCn,
     industryNameEn: report.industryNameEn,
@@ -627,29 +754,22 @@ async function generateAllSections(reportId: number, apiKey: string) {
   };
 
   const allSections = await getReportSections(reportId);
+  const batches = getParallelBatches(mode);
+  let completedSoFar = 0;
 
-  for (let i = 0; i < PROMPT_EXECUTION_ORDER.length; i++) {
-    const promptNum = PROMPT_EXECUTION_ORDER[i];
-    const section = allSections.find(s => s.promptNumber === promptNum);
-    if (!section) continue;
+  const callLLM = async (messages: GeminiMessage[], maxTokens: number) => {
+    return callGemini({ apiKey, messages, maxTokens });
+  };
 
-    if (section.status === "completed" && section.content) continue;
-
-    await updateReportStatus(reportId, "generating", i);
-    await updateSectionStatus(section.id, "generating");
-
-    try {
-      const messages = buildGeminiMessages(vars, section, allSections);
-      const content = await callGemini({ apiKey, messages, maxTokens: 8192 });
-
-      await updateSectionContent(section.id, content, "completed");
-      section.content = content;
-      section.status = "completed";
-    } catch (error: any) {
-      console.error(`[Section ${promptNum} Error]`, error.message);
-      await updateSectionContent(section.id, "", "error", error.message || "Generation failed");
-      section.status = "error";
-    }
+  for (const batch of batches) {
+    await updateReportStatus(reportId, "generating", completedSoFar);
+    await generateBatchParallel(
+      allSections, batch as number[], allSections, vars, mode,
+      callLLM,
+      (id, status) => updateSectionStatus(id, status as "pending" | "generating" | "completed" | "error"),
+      (id, content, status, err) => updateSectionContent(id, content, status as "completed" | "error", err),
+    );
+    completedSoFar += batch.length;
   }
 
   const finalSections = await getReportSections(reportId);
@@ -657,14 +777,16 @@ async function generateAllSections(reportId: number, apiKey: string) {
   await updateReportQualityCheck(reportId, issues);
 
   const hasErrors = finalSections.some(s => s.status === "error");
-  await updateReportStatus(reportId, hasErrors ? "error" : "completed", PROMPT_EXECUTION_ORDER.length);
+  const execOrder = getExecutionOrder(mode);
+  await updateReportStatus(reportId, hasErrors ? "error" : "completed", execOrder.length);
 }
 
-/** Background function to generate all guest sections sequentially (uses built-in LLM / Manus credits) */
+/** Background function to generate all guest sections with parallel batches (uses built-in LLM / Manus credits) */
 async function generateGuestAllSections(reportId: number) {
   const report = await getGuestReportById(reportId);
   if (!report) throw new Error("Guest report not found");
 
+  const mode = (report.reportMode || "quick") as ReportMode;
   const vars: ReportVariables = {
     industryNameCn: report.industryNameCn,
     industryNameEn: report.industryNameEn,
@@ -675,29 +797,38 @@ async function generateGuestAllSections(reportId: number) {
   };
 
   const allSections = await getGuestReportSections(reportId);
+  const batches = getParallelBatches(mode);
+  let completedSoFar = 0;
 
-  for (let i = 0; i < PROMPT_EXECUTION_ORDER.length; i++) {
-    const promptNum = PROMPT_EXECUTION_ORDER[i];
-    const section = allSections.find(s => s.promptNumber === promptNum);
-    if (!section) continue;
-
-    if (section.status === "completed" && section.content) continue;
-
-    await updateGuestReportStatus(reportId, "generating", i);
-    await updateGuestSectionStatus(section.id, "generating");
-
-    try {
-      const messages = buildGeminiMessages(vars, section, allSections);
-      const content = await callBuiltInLLM(messages);
-
-      await updateGuestSectionContent(section.id, content, "completed");
-      section.content = content;
-      section.status = "completed";
-    } catch (error: any) {
-      console.error(`[Guest Section ${promptNum} Error]`, error.message);
-      await updateGuestSectionContent(section.id, "", "error", error.message || "Generation failed");
-      section.status = "error";
+  const callLLM = async (messages: GeminiMessage[], maxTokens: number) => {
+    // Override maxTokens for built-in LLM
+    const llmMessages: LLMMessage[] = messages.map(m => ({
+      role: m.role as "system" | "user" | "assistant",
+      content: m.content,
+    }));
+    const result = await invokeLLM({ messages: llmMessages, maxTokens });
+    const content = result.choices?.[0]?.message?.content;
+    if (!content) throw new Error("LLM返回内容为空");
+    if (typeof content === "string") return content;
+    if (Array.isArray(content)) {
+      return content.map(part => {
+        if (typeof part === "string") return part;
+        if (part.type === "text") return part.text;
+        return "";
+      }).join("");
     }
+    return String(content);
+  };
+
+  for (const batch of batches) {
+    await updateGuestReportStatus(reportId, "generating", completedSoFar);
+    await generateBatchParallel(
+      allSections, batch as number[], allSections, vars, mode,
+      callLLM,
+      (id, status) => updateGuestSectionStatus(id, status as "pending" | "generating" | "completed" | "error"),
+      (id, content, status, err) => updateGuestSectionContent(id, content, status as "completed" | "error", err),
+    );
+    completedSoFar += batch.length;
   }
 
   const finalSections = await getGuestReportSections(reportId);
@@ -705,7 +836,8 @@ async function generateGuestAllSections(reportId: number) {
   await updateGuestReportQualityCheck(reportId, issues);
 
   const hasErrors = finalSections.some(s => s.status === "error");
-  await updateGuestReportStatus(reportId, hasErrors ? "error" : "completed", PROMPT_EXECUTION_ORDER.length);
+  const execOrder = getExecutionOrder(mode);
+  await updateGuestReportStatus(reportId, hasErrors ? "error" : "completed", execOrder.length);
 }
 
 export type AppRouter = typeof appRouter;

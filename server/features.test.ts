@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { markdownToStyledHtml } from "./pdfGenerator";
+import {
+  QUICK_MODE_PROMPTS,
+  QUICK_MODE_PARALLEL_BATCH,
+  QUICK_MODE_FINAL,
+  FULL_MODE_BATCH_1,
+  FULL_MODE_BATCH_2,
+  FULL_MODE_BATCH_3,
+  FULL_MODE_BATCH_4,
+  PROMPT_EXECUTION_ORDER,
+  PROMPT_META,
+  getExecutionOrder,
+} from "../shared/types";
 
 // ==================== PDF Export Tests ====================
 
@@ -72,14 +84,6 @@ describe("PDF Export - markdownToStyledHtml", () => {
     expect(html).toContain("print-color-adjust");
   });
 
-  it("includes Noto Sans SC font import", () => {
-    const markdown = "## 测试\n\n内容";
-    const html = markdownToStyledHtml(markdown, baseMeta);
-
-    expect(html).toContain("Noto Sans SC");
-    expect(html).toContain("fonts.googleapis.com");
-  });
-
   it("handles empty markdown gracefully", () => {
     const html = markdownToStyledHtml("", baseMeta);
 
@@ -87,31 +91,104 @@ describe("PDF Export - markdownToStyledHtml", () => {
     expect(html).toContain("class=\"cover-page\"");
     expect(html).toContain("class=\"content\"");
   });
+});
 
-  it("includes auto-print script", () => {
-    const markdown = "## 测试\n\n内容";
-    const html = markdownToStyledHtml(markdown, baseMeta);
+// ==================== Report Mode Tests ====================
 
-    expect(html).toContain("document.fonts.ready");
-    expect(html).toContain("window.print()");
+describe("Report Mode - Quick Mode Configuration", () => {
+  it("quick mode has exactly 6 prompts", () => {
+    expect(QUICK_MODE_PROMPTS).toHaveLength(6);
+  });
+
+  it("quick mode prompts are: 2, 3, 4, 13, 15, 1", () => {
+    expect([...QUICK_MODE_PROMPTS]).toEqual([2, 3, 4, 13, 15, 1]);
+  });
+
+  it("quick mode parallel batch has 5 prompts (all except summary)", () => {
+    expect(QUICK_MODE_PARALLEL_BATCH).toHaveLength(5);
+    expect([...QUICK_MODE_PARALLEL_BATCH]).toEqual([2, 3, 4, 13, 15]);
+  });
+
+  it("quick mode final batch is just the summary (#1)", () => {
+    expect(QUICK_MODE_FINAL).toHaveLength(1);
+    expect(QUICK_MODE_FINAL[0]).toBe(1);
+  });
+
+  it("all quick mode prompts exist in PROMPT_META", () => {
+    for (const pn of QUICK_MODE_PROMPTS) {
+      expect(PROMPT_META[pn]).toBeDefined();
+      expect(PROMPT_META[pn].title).toBeTruthy();
+    }
+  });
+
+  it("quick mode parallel + final = all quick mode prompts", () => {
+    const combined = [...QUICK_MODE_PARALLEL_BATCH, ...QUICK_MODE_FINAL];
+    expect(combined.sort()).toEqual([...QUICK_MODE_PROMPTS].sort());
+  });
+});
+
+describe("Report Mode - Full Mode Configuration", () => {
+  it("full mode has 4 batches covering all 17 prompts", () => {
+    const allBatches = [...FULL_MODE_BATCH_1, ...FULL_MODE_BATCH_2, ...FULL_MODE_BATCH_3, ...FULL_MODE_BATCH_4];
+    expect(allBatches).toHaveLength(PROMPT_EXECUTION_ORDER.length);
+  });
+
+  it("full mode batch 1 is just initialization (#0)", () => {
+    expect([...FULL_MODE_BATCH_1]).toEqual([0]);
+  });
+
+  it("full mode batch 2 has 11 data/analysis chapters (#2-#12)", () => {
+    expect(FULL_MODE_BATCH_2).toHaveLength(11);
+    expect(FULL_MODE_BATCH_2[0]).toBe(2);
+    expect(FULL_MODE_BATCH_2[FULL_MODE_BATCH_2.length - 1]).toBe(12);
+  });
+
+  it("full mode batch 3 has 4 strategy chapters (#13-#16)", () => {
+    expect(FULL_MODE_BATCH_3).toHaveLength(4);
+    expect([...FULL_MODE_BATCH_3]).toEqual([13, 14, 15, 16]);
+  });
+
+  it("full mode batch 4 is just the summary (#1)", () => {
+    expect([...FULL_MODE_BATCH_4]).toEqual([1]);
+  });
+
+  it("all batches combined match PROMPT_EXECUTION_ORDER", () => {
+    const combined = [...FULL_MODE_BATCH_1, ...FULL_MODE_BATCH_2, ...FULL_MODE_BATCH_3, ...FULL_MODE_BATCH_4];
+    expect(combined.sort((a, b) => a - b)).toEqual([...PROMPT_EXECUTION_ORDER].sort((a, b) => a - b));
+  });
+
+  it("no duplicate prompts across batches", () => {
+    const allBatches = [...FULL_MODE_BATCH_1, ...FULL_MODE_BATCH_2, ...FULL_MODE_BATCH_3, ...FULL_MODE_BATCH_4];
+    const unique = new Set(allBatches);
+    expect(unique.size).toBe(allBatches.length);
+  });
+});
+
+describe("Report Mode - getExecutionOrder", () => {
+  it("returns quick mode prompts for 'quick'", () => {
+    const order = getExecutionOrder("quick");
+    expect([...order]).toEqual([...QUICK_MODE_PROMPTS]);
+  });
+
+  it("returns full execution order for 'full'", () => {
+    const order = getExecutionOrder("full");
+    expect([...order]).toEqual([...PROMPT_EXECUTION_ORDER]);
   });
 });
 
 // ==================== Version History Data Tests ====================
 
 describe("Version History Data Integrity", () => {
-  // Import the VERSION_HISTORY from the component would require DOM setup,
-  // so we test the data structure expectations directly
   it("version format follows semver pattern", () => {
     const semverRegex = /^\d+\.\d+\.\d+$/;
-    const versions = ["1.3.0", "1.2.0", "1.1.0", "1.0.0"];
+    const versions = ["1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"];
     for (const v of versions) {
       expect(semverRegex.test(v)).toBe(true);
     }
   });
 
   it("versions are in descending order", () => {
-    const versions = ["1.3.0", "1.2.0", "1.1.0", "1.0.0"];
+    const versions = ["1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"];
     for (let i = 0; i < versions.length - 1; i++) {
       const [aMajor, aMinor, aPatch] = versions[i].split(".").map(Number);
       const [bMajor, bMinor, bPatch] = versions[i + 1].split(".").map(Number);

@@ -16,6 +16,18 @@ interface VersionEntry {
 
 const VERSION_HISTORY: VersionEntry[] = [
   {
+    version: "1.4.0",
+    date: "2026-03-05",
+    title: "简版模式 & 并行生成加速",
+    type: "feature",
+    items: [
+      "新增简版报告模式（6个核心章节，约1分钟完成）",
+      "章节并行生成引擎，完整版速度提升 3-5 倍",
+      "表单新增报告模式选择（简版/完整版）",
+      "优化进度提示，显示预估完成时间",
+    ],
+  },
+  {
     version: "1.3.0",
     date: "2026-03-05",
     title: "PDF导出 & 版本历史",
