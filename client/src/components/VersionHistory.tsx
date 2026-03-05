@@ -16,6 +16,18 @@ interface VersionEntry {
 
 const VERSION_HISTORY: VersionEntry[] = [
   {
+    version: "1.5.0",
+    date: "2026-03-05",
+    title: "Showcase 样本展示 & PPT Waitlist",
+    type: "feature",
+    items: [
+      "新增报告样本展示页，展示 4 个行业的 AI 生成样本",
+      "首页新增 PPT 功能内测预告区域",
+      "Waitlist 邮筱收集，报名即可获取内测资格",
+      "首页底部新增开发者署名",
+    ],
+  },
+  {
     version: "1.4.0",
     date: "2026-03-05",
     title: "简版模式 & 并行生成加速",

@@ -59,3 +59,34 @@
 - [x] Feature: 前端进度页适配简版模式
 - [x] Feature: 数据库schema支持reportMode字段
 - [x] Tests: 并行生成引擎测试（46个测试全部通过）
+- [x] Feature: 生成4个不同行业的报告样本数据（工业阀门/新能源储能/医疗器械/数控机床）
+- [x] Feature: 创建Showcase展示页面（报告样本预览）
+- [x] Feature: 首页添加Showcase入口（查看报告样本按鈕）
+- [x] Feature: Showcase报告详情页（只读预览模式）
+- [x] Tests: Showcase相关测试（46个测试全部通过）
+- [ ] Feature: 通知系统 - 数据库表设计（notifications表）
+- [ ] Feature: 通知系统 - 后端tRPC路由（获取/标记已读/发送通知）
+- [ ] Feature: 通知系统 - 报告生成完成自动通知Owner
+- [ ] Feature: 通知系统 - 新用户注册自动通知Owner
+- [ ] Feature: 通知系统 - 前端通知铃铛+下拉列表
+- [ ] Feature: 通知系统 - 管理员自定义推送通知面板
+- [ ] Tests: 通知系统测试
+- [ ] Feature: Credits额度系统 - 数据库表（userCredits, creditTransactions）
+- [ ] Feature: Credits额度系统 - 消耗/充值/查询tRPC路由
+- [ ] Feature: Credits额度系统 - 报告生成时扣除额度
+- [ ] Feature: Showcase投稿 - 投稿申请流程（用户提交 + 管理员审核）
+- [ ] Feature: Showcase投稿 - 投稿成功奖励1次免费生成额度
+- [ ] Feature: Showcase投稿 - Showcase展示页面（公开可访问）
+- [ ] Feature: Showcase投稿 - 管理员审核面板
+- [ ] Feature: 推荐注册 - 生成专属邀请链接
+- [ ] Feature: 推荐注册 - 被推荐人注册后双方各获1次额度
+- [ ] Feature: 推荐注册 - 邀请记录和奖励历史页面
+- [ ] Feature: 通知系统 - 站内通知（铃铛+下拉列表）
+- [ ] Feature: 通知系统 - 管理员自定义推送通知
+- [ ] Feature: 通知系统 - 报告完成/新用户注册自动通知Owner
+- [x] Feature: PPT内测预告 - 数据库waitlist表
+- [x] Feature: PPT内测预告 - 后端tRPC接口（提交邮筱/查询人数）
+- [x] Feature: PPT内测预告 - 首页展示区（预告Banner/卡片）
+- [x] Feature: PPT内测预告 - 邮筱提交表单+成功状态
+- [x] Feature: PPT内测预告 - 管理员查看waitlist名单
+- [x] UI: 首页Landing Page底部footer添加 "Developer: Kevin Zhu" 署名

@@ -578,6 +578,107 @@ export const appRouter = router({
         return { html, filename: `${report.industryNameCn}_${reportTypeLabel}_洞察报告.pdf` };
       }),
   }),
+
+  /** PPT feature waitlist */
+  waitlist: router({
+    /** Join the PPT waitlist */
+    join: publicProcedure
+      .input(z.object({
+        email: z.string().email("请输入有效的邮筱地址"),
+        name: z.string().optional(),
+        source: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { getDb } = await import("./db");
+        const { pptWaitlist } = await import("../drizzle/schema");
+        const db = await getDb();
+        if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "数据库连接失败" });
+        try {
+          await db.insert(pptWaitlist).values({
+            email: input.email.toLowerCase().trim(),
+            name: input.name || null,
+            source: input.source || "homepage",
+          });
+          // Notify owner
+          const { notifyOwner } = await import("./_core/notification");
+          await notifyOwner({
+            title: "📧 新用户加入 PPT 内测 Waitlist",
+            content: `邮筱: ${input.email}${input.name ? `\n姓名: ${input.name}` : ""}\n来源: ${input.source || "homepage"}`,
+          });
+          return { success: true, alreadyJoined: false };
+        } catch (err: any) {
+          // Duplicate email - already joined
+          if (err?.code === "ER_DUP_ENTRY" || err?.message?.includes("Duplicate")) {
+            return { success: true, alreadyJoined: true };
+          }
+          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "加入失败，请稍后重试" });
+        }
+      }),
+
+    /** Get waitlist count (public) */
+    count: publicProcedure.query(async () => {
+      const { getDb } = await import("./db");
+      const { pptWaitlist } = await import("../drizzle/schema");
+      const { sql } = await import("drizzle-orm");
+      const db = await getDb();
+      if (!db) return { count: 0 };
+      const result = await db.select({ count: sql<number>`count(*)` }).from(pptWaitlist);
+      return { count: Number(result[0]?.count ?? 0) };
+    }),
+
+    /** Admin: list all waitlist entries */
+    list: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role !== "admin") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "无权限访问" });
+      }
+      const { getDb } = await import("./db");
+      const { pptWaitlist } = await import("../drizzle/schema");
+      const { desc } = await import("drizzle-orm");
+      const db = await getDb();
+      if (!db) return [];
+      return db.select().from(pptWaitlist).orderBy(desc(pptWaitlist.createdAt));
+    }),
+  }),
+
+  /** Showcase - public sample reports */
+  showcase: router({
+    /** List all published showcase reports */
+    list: publicProcedure.query(async () => {
+      const { getDb } = await import("./db");
+      const { showcaseReports } = await import("../drizzle/schema");
+      const { asc, eq: eqFn } = await import("drizzle-orm");
+      const db = await getDb();
+      if (!db) return [];
+      return db
+        .select()
+        .from(showcaseReports)
+        .where(eqFn(showcaseReports.isPublished, true))
+        .orderBy(asc(showcaseReports.sortOrder));
+    }),
+
+    /** Get a showcase report with all its sections */
+    get: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const { getDb } = await import("./db");
+        const { showcaseReports, showcaseReportSections } = await import("../drizzle/schema");
+        const { asc, eq: eqFn } = await import("drizzle-orm");
+        const db = await getDb();
+        if (!db) return null;
+        const [report] = await db
+          .select()
+          .from(showcaseReports)
+          .where(eqFn(showcaseReports.id, input.id))
+          .limit(1);
+        if (!report) return null;
+        const sections = await db
+          .select()
+          .from(showcaseReportSections)
+          .where(eqFn(showcaseReportSections.showcaseReportId, input.id))
+          .orderBy(asc(showcaseReportSections.promptNumber));
+        return { ...report, sections };
+      }),
+  }),
 });
 
 /** Build Gemini messages for a section with context from prior sections */

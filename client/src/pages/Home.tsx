@@ -302,6 +302,132 @@ function ReportForm({
   );
 }
 
+/** PPT Feature Waitlist Section */
+function PptWaitlistSection() {
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [alreadyJoined, setAlreadyJoined] = useState(false);
+
+  const { data: countData } = trpc.waitlist.count.useQuery();
+  const joinWaitlist = trpc.waitlist.join.useMutation({
+    onSuccess: (data) => {
+      if (data.alreadyJoined) {
+        setAlreadyJoined(true);
+      }
+      setSubmitted(true);
+    },
+    onError: (err) => {
+      toast.error(err.message || "加入失败，请稍后重试");
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim()) {
+      toast.error("请输入邮筱地址");
+      return;
+    }
+    joinWaitlist.mutate({ email: email.trim(), name: name.trim() || undefined, source: "homepage" });
+  };
+
+  return (
+    <section className="max-w-5xl mx-auto px-4 pb-24">
+      <div className="relative overflow-hidden rounded-2xl border border-amber-500/20 bg-gradient-to-br from-amber-950/30 via-background to-orange-950/20 p-8 md:p-12">
+        {/* Decorative glow */}
+        <div className="absolute -top-20 -right-20 h-64 w-64 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-10 -left-10 h-48 w-48 rounded-full bg-orange-500/10 blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row gap-8 items-start md:items-center">
+          {/* Left: copy */}
+          <div className="flex-1">
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-400 mb-4">
+              <Sparkles className="h-3 w-3" />
+              即将上线 · 内测招募中
+            </div>
+            <h2 className="text-2xl md:text-3xl font-bold mb-3">
+              报告一键生成 <span className="gradient-text">PPT</span>
+            </h2>
+            <p className="text-muted-foreground text-sm leading-relaxed mb-4">
+              即将推出的新功能：将 AI 生成的 B2B 行业报告自动转化为专业商务 PPT。
+              一键导出，包含图表、数据可视化和品牌封面。
+            </p>
+            <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+              {["自动布局设计", "数据图表内嵌", "品牌定制封面", "支持 PPTX 导出"].map(tag => (
+                <span key={tag} className="flex items-center gap-1">
+                  <CheckCircle2 className="h-3 w-3 text-amber-500/70" />
+                  {tag}
+                </span>
+              ))}
+            </div>
+            {countData && countData.count > 0 && (
+              <p className="mt-4 text-xs text-amber-400/70">
+                已有 <span className="font-bold text-amber-400">{countData.count}</span> 人加入内测候表
+              </p>
+            )}
+          </div>
+
+          {/* Right: form */}
+          <div className="w-full md:w-80 shrink-0">
+            {submitted ? (
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-6 text-center">
+                <CheckCircle2 className="h-10 w-10 text-amber-400 mx-auto mb-3" />
+                <h3 className="font-semibold mb-1">
+                  {alreadyJoined ? "您已在内测列表中" : "报名成功！"}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {alreadyJoined
+                    ? "该邮筱已经报名，我们会第一时间通知您"
+                    : "PPT 功能开放内测时，我们会第一时间发送邮件通知您"}
+                </p>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-3">
+                <div>
+                  <Label htmlFor="waitlist-name" className="text-xs text-muted-foreground mb-1.5 block">姓名（可选）</Label>
+                  <Input
+                    id="waitlist-name"
+                    placeholder="您的姓名"
+                    value={name}
+                    onChange={e => setName(e.target.value)}
+                    className="bg-background/50 border-border/40 text-sm h-9"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="waitlist-email" className="text-xs text-muted-foreground mb-1.5 block">工作邮筱 *</Label>
+                  <Input
+                    id="waitlist-email"
+                    type="email"
+                    placeholder="your@company.com"
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    required
+                    className="bg-background/50 border-border/40 text-sm h-9"
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  className="w-full h-9 text-sm"
+                  disabled={joinWaitlist.isPending}
+                >
+                  {joinWaitlist.isPending ? (
+                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" />正在提交...</>
+                  ) : (
+                    <><Sparkles className="h-4 w-4 mr-2" />加入内测候表</>
+                  )}
+                </Button>
+                <p className="text-xs text-muted-foreground/50 text-center">
+                  免费加入 · 不展示个人信息 · 随时可退订
+                </p>
+              </form>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /** Landing page for unauthenticated users */
 function LandingPage() {
   const [, setLocation] = useLocation();
@@ -447,6 +573,15 @@ function LandingPage() {
               <LogIn className="h-4 w-4 mr-2" />
               登录
             </Button>
+            <Button
+              variant="ghost"
+              size="lg"
+              onClick={() => setLocation("/showcase")}
+              className="h-12 px-6 text-base rounded-xl text-muted-foreground hover:text-foreground"
+            >
+              <FileText className="h-4 w-4 mr-2" />
+              查看报告样本
+            </Button>
           </div>
 
           {!hasTrialRemaining && (
@@ -503,10 +638,19 @@ function LandingPage() {
         </div>
       </section>
 
+      {/* PPT Feature Waitlist Section */}
+      <PptWaitlistSection />
+
       {/* Footer */}
-      <footer className="border-t border-border/20 py-8">
-        <div className="max-w-6xl mx-auto px-4 text-center text-xs text-muted-foreground/50">
-          B2B 行业报告生成器 · AI 驱动的线上营销洞察
+      <footer className="border-t border-border/20 py-10">
+        <div className="max-w-6xl mx-auto px-4 flex flex-col items-center gap-3">
+          <div className="text-xs text-muted-foreground/50">
+            B2B 行业报告生成器 · AI 驱动的线上营销洞察
+          </div>
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground/40">
+            <span>Built by</span>
+            <span className="font-semibold text-muted-foreground/60 tracking-tight">Kevin Zhu</span>
+          </div>
         </div>
       </footer>
     </div>

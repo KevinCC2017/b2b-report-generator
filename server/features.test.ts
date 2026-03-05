@@ -181,14 +181,14 @@ describe("Report Mode - getExecutionOrder", () => {
 describe("Version History Data Integrity", () => {
   it("version format follows semver pattern", () => {
     const semverRegex = /^\d+\.\d+\.\d+$/;
-    const versions = ["1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"];
+    const versions = ["1.5.0", "1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"];
     for (const v of versions) {
       expect(semverRegex.test(v)).toBe(true);
     }
   });
 
   it("versions are in descending order", () => {
-    const versions = ["1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"];
+    const versions = ["1.5.0", "1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"];
     for (let i = 0; i < versions.length - 1; i++) {
       const [aMajor, aMinor, aPatch] = versions[i].split(".").map(Number);
       const [bMajor, bMinor, bPatch] = versions[i + 1].split(".").map(Number);

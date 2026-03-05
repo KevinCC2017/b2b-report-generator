@@ -9,11 +9,17 @@ import ReportList from "./pages/ReportList";
 import ReportDetail from "./pages/ReportDetail";
 import Settings from "./pages/Settings";
 import GuestReportDetail from "./pages/GuestReportDetail";
+import Showcase from "./pages/Showcase";
+import ShowcaseDetail from "./pages/ShowcaseDetail";
 import DashboardLayout from "./components/DashboardLayout";
 
 function Router() {
   return (
     <Switch>
+      {/* Showcase pages are outside DashboardLayout - they have their own nav */}
+      <Route path={"/showcase"} component={Showcase} />
+      <Route path={"/showcase/:id"} component={ShowcaseDetail} />
+
       {/* Guest report detail is outside DashboardLayout - it has its own nav */}
       <Route path={"/guest-report/:id"} component={GuestReportDetail} />
 

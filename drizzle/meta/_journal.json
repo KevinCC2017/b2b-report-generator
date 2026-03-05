@@ -36,6 +36,20 @@
       "when": 1772702548485,
       "tag": "0004_strange_romulus",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1772705890874,
+      "tag": "0005_loud_lester",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1772706248979,
+      "tag": "0006_sticky_nick_fury",
+      "breakpoints": true
     }
   ]
 }
