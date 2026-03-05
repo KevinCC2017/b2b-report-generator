@@ -22,11 +22,12 @@ import {
 } from "@/components/ui/sidebar";
 import { getLoginUrl } from "@/const";
 import { useIsMobile } from "@/hooks/useMobile";
-import { FilePlus, History, LogOut, PanelLeft, Settings, Sparkles, Key } from "lucide-react";
+import { FilePlus, History, LogOut, PanelLeft, Settings, Sparkles, Key, Tag } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { DashboardLayoutSkeleton } from './DashboardLayoutSkeleton';
 import { Button } from "./ui/button";
+import VersionHistory from "./VersionHistory";
 
 const menuItems = [
   { icon: FilePlus, label: "新建报告", path: "/" },
@@ -209,6 +210,12 @@ function DashboardLayoutContent({
           </SidebarContent>
 
           <SidebarFooter className="p-3">
+            {/* Developer credit */}
+            <div className="px-2 pb-2 group-data-[collapsible=icon]:hidden">
+              <p className="text-[10px] text-muted-foreground/40 text-center">
+                Developer: Kevin Zhu
+              </p>
+            </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="flex items-center gap-3 rounded-lg px-1 py-1 hover:bg-accent/50 transition-colors w-full text-left group-data-[collapsible=icon]:justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -271,9 +278,16 @@ function DashboardLayoutContent({
                 </div>
               </div>
             </div>
+            <VersionHistory />
           </div>
         )}
-        <main className="flex-1 p-4 md:p-6">{children}</main>
+        {/* Desktop top bar with version history */}
+        {!isMobile && (
+          <div className="flex h-10 items-center justify-end px-4 pt-2">
+            <VersionHistory />
+          </div>
+        )}
+        <main className="flex-1 p-4 md:p-6 pt-0 md:pt-0">{children}</main>
       </SidebarInset>
     </>
   );

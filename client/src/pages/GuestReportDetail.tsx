@@ -17,6 +17,7 @@ export default function GuestReportDetail({ params }: { params: { id: string } }
   const reportId = parseInt(params.id, 10);
   const [, setLocation] = useLocation();
   const [expandedSections, setExpandedSections] = useState<Set<number>>(new Set());
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
 
   const { data, isLoading, error } = trpc.guest.get.useQuery(
     { reportId },
@@ -28,6 +29,11 @@ export default function GuestReportDetail({ params }: { params: { id: string } }
 
   const exportMd = trpc.guest.exportMarkdown.useQuery(
     { reportId, mode: "full" },
+    { enabled: false }
+  );
+
+  const exportPdfHtml = trpc.guest.exportPdfHtml.useQuery(
+    { reportId },
     { enabled: false }
   );
 
@@ -55,6 +61,27 @@ export default function GuestReportDetail({ params }: { params: { id: string } }
       }
     } catch {
       toast.error("导出失败");
+    }
+  };
+
+  const handleExportPdf = async () => {
+    setIsExportingPdf(true);
+    try {
+      const result = await exportPdfHtml.refetch();
+      if (result.data) {
+        const printWindow = window.open("", "_blank");
+        if (printWindow) {
+          printWindow.document.write(result.data.html);
+          printWindow.document.close();
+          toast.success("PDF 预览已打开，请使用浏览器打印功能保存为 PDF");
+        } else {
+          toast.error("无法打开新窗口，请检查浏览器弹窗设置");
+        }
+      }
+    } catch {
+      toast.error("导出失败");
+    } finally {
+      setIsExportingPdf(false);
     }
   };
 
@@ -113,11 +140,22 @@ export default function GuestReportDetail({ params }: { params: { id: string } }
           </div>
           <div className="flex items-center gap-2">
             {isCompleted && (
-              <Button variant="outline" size="sm" onClick={handleExport}
-                className="border-border/30 text-muted-foreground hover:text-foreground">
-                <Download className="h-3.5 w-3.5 mr-1.5" />
-                导出 Markdown
-              </Button>
+              <>
+                <Button
+                  size="sm"
+                  onClick={handleExportPdf}
+                  disabled={isExportingPdf}
+                  className="btn-gradient border-0"
+                >
+                  {isExportingPdf ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <FileText className="h-3.5 w-3.5 mr-1.5" />}
+                  导出 PDF
+                </Button>
+                <Button variant="outline" size="sm" onClick={handleExport}
+                  className="border-border/30 text-muted-foreground hover:text-foreground">
+                  <Download className="h-3.5 w-3.5 mr-1.5" />
+                  导出 Markdown
+                </Button>
+              </>
             )}
             <Button
               size="sm"

@@ -40,3 +40,10 @@
 - [x] Backend: Add public guest report creation + generation routes (using invokeLLM)
 - [x] Frontend: Guest trial flow on landing page (no login required, 1 free report)
 - [x] Frontend: Post-generation CTA to login and save report
+- [x] Backend: PDF generation API (Markdown to styled HTML for browser print-to-PDF)
+- [x] Backend: PDF export endpoint for both authenticated and guest reports
+- [x] Frontend: Add PDF export button in ReportDetail page
+- [x] Frontend: Add PDF export button in GuestReportDetail page
+- [x] Frontend: Add developer credit "Kevin Zhu" in sidebar footer
+- [x] Frontend: Add version release history dropdown in top-right corner
+- [x] Tests: PDF generation and features tests (33 tests passing)

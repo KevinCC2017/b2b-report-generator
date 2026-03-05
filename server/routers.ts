@@ -31,6 +31,7 @@ import { invokeLLM, type Message as LLMMessage } from "./_core/llm";
 import { getPromptForSection, buildSystemMessage } from "./promptTemplates";
 import { PROMPT_EXECUTION_ORDER, PROMPT_META, type ReportVariables, type QualityIssue } from "../shared/types";
 import { TRPCError } from "@trpc/server";
+import { markdownToStyledHtml } from "./pdfGenerator";
 
 const reportVariablesSchema = z.object({
   industryNameCn: z.string().min(1, "行业名称不能为空"),
@@ -167,6 +168,30 @@ async function callBuiltInLLM(messages: GeminiMessage[]): Promise<string> {
       .join("");
   }
   return String(content);
+}
+
+/** Helper: build markdown from sections for export */
+function buildExportMarkdown(
+  report: { industryNameCn: string; reportType: string; companyName: string; targetRegion: string; industryNameEn: string; hsCode: string | null },
+  sections: Array<{ promptNumber: number; content: string | null; status: string }>
+): string {
+  const reportTypeLabel = report.reportType === "domestic" ? "国内营销" : "出海营销";
+  const orderMap = new Map(PROMPT_EXECUTION_ORDER.map((p, i) => [p as number, i]));
+  sections.sort((a, b) => (orderMap.get(a.promptNumber) ?? 99) - (orderMap.get(b.promptNumber) ?? 99));
+
+  let markdown = "";
+  const displayOrder = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+  for (const promptNum of displayOrder) {
+    const section = sections.find(s => s.promptNumber === promptNum);
+    if (section?.content) {
+      const meta = PROMPT_META[promptNum];
+      const heading = meta.chapterLabel === "执行摘要" || meta.chapterLabel === "附录"
+        ? `## ${meta.title}`
+        : `## ${meta.chapterLabel} ${meta.title}`;
+      markdown += `${heading}\n\n${section.content}\n\n---\n\n`;
+    }
+  }
+  return markdown;
 }
 
 export const appRouter = router({
@@ -322,6 +347,29 @@ export const appRouter = router({
         }
 
         return { markdown, filename: `${report.industryNameCn}_${reportTypeLabel}_报告_${input.mode === "brief" ? "精简版" : "完整版"}.md` };
+      }),
+
+    /** Export guest report as styled HTML for PDF printing */
+    exportPdfHtml: publicProcedure
+      .input(z.object({ reportId: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const report = await getGuestReportById(input.reportId);
+        if (!report) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Report not found" });
+        }
+        const sections = await getGuestReportSections(input.reportId);
+        const markdown = buildExportMarkdown(report, sections);
+        const reportTypeLabel = report.reportType === "domestic" ? "国内营销" : "出海营销";
+
+        const html = markdownToStyledHtml(markdown, {
+          title: report.industryNameCn,
+          reportType: report.reportType,
+          targetRegion: report.targetRegion,
+          companyName: report.companyName,
+          date: new Date().toLocaleDateString("zh-CN"),
+        });
+
+        return { html, filename: `${report.industryNameCn}_${reportTypeLabel}_洞察报告.pdf` };
       }),
   }),
 
@@ -501,6 +549,29 @@ export const appRouter = router({
         }
 
         return { markdown, filename: `${report.industryNameCn}_${reportTypeLabel}_报告_${input.mode === "brief" ? "精简版" : "完整版"}.md` };
+      }),
+
+    /** Export authenticated report as styled HTML for PDF printing */
+    exportPdfHtml: protectedProcedure
+      .input(z.object({ reportId: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const report = await getReportById(input.reportId);
+        if (!report || report.userId !== ctx.user.id) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Report not found" });
+        }
+        const sections = await getReportSections(input.reportId);
+        const markdown = buildExportMarkdown(report, sections);
+        const reportTypeLabel = report.reportType === "domestic" ? "国内营销" : "出海营销";
+
+        const html = markdownToStyledHtml(markdown, {
+          title: report.industryNameCn,
+          reportType: report.reportType,
+          targetRegion: report.targetRegion,
+          companyName: report.companyName,
+          date: new Date().toLocaleDateString("zh-CN"),
+        });
+
+        return { html, filename: `${report.industryNameCn}_${reportTypeLabel}_洞察报告.pdf` };
       }),
   }),
 });

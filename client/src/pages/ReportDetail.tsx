@@ -19,6 +19,7 @@ import {
   ClipboardCheck,
   Pencil,
   Sparkles,
+  FileText,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useLocation, useParams } from "wouter";
@@ -403,7 +404,8 @@ export default function ReportDetail() {
                 <CardTitle className="text-sm text-muted-foreground font-medium">导出报告</CardTitle>
               </CardHeader>
               <CardContent className="py-3 px-4">
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <PdfExportButton reportId={reportId} />
                   <ExportButton reportId={reportId} mode="full" label="完整版 Markdown" />
                   <ExportButton reportId={reportId} mode="brief" label="精简版 Markdown" />
                 </div>
@@ -474,6 +476,48 @@ function ExportButton({ reportId, mode, label }: { reportId: number; mode: "full
     <Button variant="outline" size="sm" onClick={handleExport} disabled={isLoading} className="border-border/50">
       {isLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <Download className="h-3.5 w-3.5 mr-1" />}
       {label}
+    </Button>
+  );
+}
+
+function PdfExportButton({ reportId }: { reportId: number }) {
+  const [isExporting, setIsExporting] = useState(false);
+
+  const { refetch } = trpc.report.exportPdfHtml.useQuery(
+    { reportId },
+    { enabled: false }
+  );
+
+  const handleExportPdf = async () => {
+    setIsExporting(true);
+    try {
+      const result = await refetch();
+      if (result.data) {
+        const printWindow = window.open("", "_blank");
+        if (printWindow) {
+          printWindow.document.write(result.data.html);
+          printWindow.document.close();
+          toast.success("PDF 预览已打开，请使用浏览器打印功能保存为 PDF");
+        } else {
+          toast.error("无法打开新窗口，请检查浏览器弹窗设置");
+        }
+      }
+    } catch (err: any) {
+      toast.error(`导出失败：${err.message || "未知错误"}`);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  return (
+    <Button
+      size="sm"
+      onClick={handleExportPdf}
+      disabled={isExporting}
+      className="btn-gradient border-0"
+    >
+      {isExporting ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <FileText className="h-3.5 w-3.5 mr-1" />}
+      导出 PDF
     </Button>
   );
 }

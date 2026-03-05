@@ -1,0 +1,152 @@
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
+import { Tag, CheckCircle2, Sparkles, Wrench, Bug, Zap } from "lucide-react";
+
+interface VersionEntry {
+  version: string;
+  date: string;
+  title: string;
+  type: "feature" | "improvement" | "fix";
+  items: string[];
+}
+
+const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: "1.3.0",
+    date: "2026-03-05",
+    title: "PDF导出 & 版本历史",
+    type: "feature",
+    items: [
+      "新增 PDF 导出功能（支持浏览器打印保存）",
+      "新增版本发布历史查看",
+      "新增开发者署名",
+    ],
+  },
+  {
+    version: "1.2.0",
+    date: "2026-03-04",
+    title: "访客免费体验",
+    type: "feature",
+    items: [
+      "新增访客免费体验模式（每IP限1次）",
+      "使用内置 LLM 为访客生成报告",
+      "访客报告详情页独立展示",
+    ],
+  },
+  {
+    version: "1.1.0",
+    date: "2026-03-03",
+    title: "质量检查 & 导出",
+    type: "improvement",
+    items: [
+      "新增报告质量自动检查",
+      "支持 Markdown 完整版/精简版导出",
+      "章节内容支持手动编辑",
+      "优化报告生成进度展示",
+    ],
+  },
+  {
+    version: "1.0.0",
+    date: "2026-03-02",
+    title: "首次发布",
+    type: "feature",
+    items: [
+      "17章节 B2B 行业营销报告生成",
+      "支持国内营销 & 出海营销两种场景",
+      "用户自有 Gemini API Key 配置",
+      "报告历史管理",
+    ],
+  },
+];
+
+const typeIcon = {
+  feature: <Sparkles className="h-3 w-3" />,
+  improvement: <Zap className="h-3 w-3" />,
+  fix: <Bug className="h-3 w-3" />,
+};
+
+const typeBadge = {
+  feature: "bg-emerald-500/15 text-emerald-400 border-emerald-500/20",
+  improvement: "bg-blue-500/15 text-blue-400 border-blue-500/20",
+  fix: "bg-amber-500/15 text-amber-400 border-amber-500/20",
+};
+
+const typeLabel = {
+  feature: "新功能",
+  improvement: "优化",
+  fix: "修复",
+};
+
+export default function VersionHistory() {
+  const latestVersion = VERSION_HISTORY[0]?.version || "1.0.0";
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2 text-xs text-muted-foreground/60 hover:text-muted-foreground gap-1.5 font-mono"
+        >
+          <Tag className="h-3 w-3" />
+          v{latestVersion}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        className="w-80 max-h-[480px] overflow-y-auto p-0"
+      >
+        {/* Header */}
+        <div className="px-4 py-3 border-b border-border/30 sticky top-0 bg-popover z-10">
+          <h3 className="text-sm font-semibold text-foreground">版本发布历史</h3>
+          <p className="text-xs text-muted-foreground mt-0.5">当前版本 v{latestVersion}</p>
+        </div>
+
+        {/* Version entries */}
+        <div className="py-1">
+          {VERSION_HISTORY.map((entry, idx) => (
+            <div
+              key={entry.version}
+              className={`px-4 py-3 ${idx < VERSION_HISTORY.length - 1 ? "border-b border-border/10" : ""}`}
+            >
+              {/* Version header */}
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-mono font-semibold text-foreground">
+                    v{entry.version}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${typeBadge[entry.type]}`}
+                  >
+                    {typeIcon[entry.type]}
+                    {typeLabel[entry.type]}
+                  </span>
+                </div>
+                <span className="text-[10px] text-muted-foreground/50 font-mono">
+                  {entry.date}
+                </span>
+              </div>
+
+              {/* Title */}
+              <p className="text-xs font-medium text-foreground/80 mb-1.5">{entry.title}</p>
+
+              {/* Change items */}
+              <ul className="space-y-1">
+                {entry.items.map((item, i) => (
+                  <li key={i} className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                    <CheckCircle2 className="h-3 w-3 text-primary/50 shrink-0 mt-0.5" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
