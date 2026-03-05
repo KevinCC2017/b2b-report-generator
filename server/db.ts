@@ -1,6 +1,6 @@
 import { eq, desc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, reports, reportSections, type Report, type InsertReport, type InsertReportSection } from "../drizzle/schema";
+import { InsertUser, users, reports, reportSections, guestReports, guestReportSections, type Report, type InsertReport, type InsertReportSection, type InsertGuestReport, type InsertGuestReportSection } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { PROMPT_EXECUTION_ORDER, PROMPT_META } from "../shared/types";
 
@@ -236,4 +236,88 @@ export async function updateReportQualityCheck(reportId: number, results: unknow
   if (!db) throw new Error("Database not available");
 
   await db.update(reports).set({ qualityCheckResults: results }).where(eq(reports.id, reportId));
+}
+
+// ==================== Guest Report CRUD ====================
+
+export async function getGuestReportCountByIp(ipAddress: string): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.select().from(guestReports).where(eq(guestReports.ipAddress, ipAddress));
+  return result.length;
+}
+
+export async function createGuestReport(data: Omit<InsertGuestReport, "id" | "createdAt" | "updatedAt">): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.insert(guestReports).values(data);
+  const reportId = result[0].insertId;
+
+  // Create all 17 sections in pending state
+  const sectionValues: InsertGuestReportSection[] = PROMPT_EXECUTION_ORDER.map((promptNum) => {
+    const meta = PROMPT_META[promptNum];
+    return {
+      guestReportId: reportId,
+      promptNumber: promptNum,
+      title: meta.title,
+      chapterLabel: meta.chapterLabel,
+      status: "pending" as const,
+    };
+  });
+
+  await db.insert(guestReportSections).values(sectionValues);
+  return reportId;
+}
+
+export async function getGuestReportById(reportId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.select().from(guestReports).where(eq(guestReports.id, reportId)).limit(1);
+  return result.length > 0 ? result[0] : null;
+}
+
+export async function getGuestReportSections(reportId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.select().from(guestReportSections).where(eq(guestReportSections.guestReportId, reportId));
+}
+
+export async function updateGuestReportStatus(reportId: number, status: string, currentPromptIndex?: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const updateData: Record<string, unknown> = { status };
+  if (currentPromptIndex !== undefined) {
+    updateData.currentPromptIndex = currentPromptIndex;
+  }
+  await db.update(guestReports).set(updateData).where(eq(guestReports.id, reportId));
+}
+
+export async function updateGuestSectionContent(sectionId: number, content: string, status: "completed" | "error", errorMessage?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db.update(guestReportSections).set({
+    content,
+    status,
+    errorMessage: errorMessage || null,
+  }).where(eq(guestReportSections.id, sectionId));
+}
+
+export async function updateGuestSectionStatus(sectionId: number, status: "pending" | "generating" | "completed" | "error") {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db.update(guestReportSections).set({ status }).where(eq(guestReportSections.id, sectionId));
+}
+
+export async function updateGuestReportQualityCheck(reportId: number, results: unknown) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db.update(guestReports).set({ qualityCheckResults: results }).where(eq(guestReports.id, reportId));
 }

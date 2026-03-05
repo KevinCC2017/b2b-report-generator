@@ -61,46 +61,9 @@ export default function DashboardLayout({
     return <DashboardLayoutSkeleton />
   }
 
+  // Not logged in: render children directly (public routes handle their own layout)
   if (!user) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-background">
-        {/* Background gradient orbs - warm gold */}
-        <div className="fixed inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute -top-40 -right-40 w-[500px] h-[500px] rounded-full opacity-[0.08]"
-            style={{ background: "radial-gradient(circle, oklch(0.68 0.14 70), transparent 70%)" }} />
-          <div className="absolute -bottom-40 -left-40 w-[500px] h-[500px] rounded-full opacity-[0.06]"
-            style={{ background: "radial-gradient(circle, oklch(0.62 0.14 50), transparent 70%)" }} />
-        </div>
-
-        <div className="flex flex-col items-center gap-8 p-8 max-w-md w-full relative z-10">
-          <div className="flex flex-col items-center gap-5">
-            <div className="h-20 w-20 rounded-2xl flex items-center justify-center glow-md"
-              style={{ background: "linear-gradient(135deg, oklch(0.62 0.14 65), oklch(0.55 0.15 50))" }}>
-              <Sparkles className="h-10 w-10 text-white" />
-            </div>
-            <h1 className="text-3xl font-bold tracking-tight text-center text-foreground">
-              B2B 行业报告生成器
-            </h1>
-            <p className="text-sm text-muted-foreground text-center max-w-sm leading-relaxed">
-              AI 驱动的垂直行业线上营销机会洞察报告，助力销售团队用数据说服客户
-            </p>
-          </div>
-          <Button
-            onClick={() => {
-              window.location.href = getLoginUrl();
-            }}
-            size="lg"
-            className="w-full btn-gradient text-base font-medium h-12 rounded-xl border-0"
-          >
-            <Key className="h-4 w-4 mr-2" />
-            登录开始使用
-          </Button>
-          <p className="text-xs text-muted-foreground/60 text-center">
-            BYOK 模式 — 使用你自己的 Gemini API Key
-          </p>
-        </div>
-      </div>
-    );
+    return <>{children}</>;
   }
 
   return (
@@ -250,7 +213,7 @@ function DashboardLayoutContent({
               <DropdownMenuTrigger asChild>
                 <button className="flex items-center gap-3 rounded-lg px-1 py-1 hover:bg-accent/50 transition-colors w-full text-left group-data-[collapsible=icon]:justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <Avatar className="h-9 w-9 shrink-0 border-0"
-                    style={{ background: "linear-gradient(135deg, oklch(0.62 0.14 65), oklch(0.55 0.15 50))" }}>
+                    style={{ background: "linear-gradient(135deg, #a67623, #8c5a1e)" }}>
                     <AvatarFallback className="text-xs font-medium text-white bg-transparent">
                       {user?.name?.charAt(0).toUpperCase()}
                     </AvatarFallback>

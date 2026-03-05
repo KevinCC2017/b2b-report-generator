@@ -48,7 +48,7 @@ export default function ReportList() {
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-5">
         <div className="h-20 w-20 rounded-2xl flex items-center justify-center"
-          style={{ background: "linear-gradient(135deg, oklch(0.62 0.14 65 / 15%), oklch(0.55 0.15 50 / 15%))" }}>
+          style={{ background: "linear-gradient(135deg, rgba(166,118,35,0.15), rgba(140,90,30,0.15))" }}>
           <FileText className="h-10 w-10 text-primary/60" />
         </div>
         <div className="text-center">
@@ -90,7 +90,7 @@ export default function ReportList() {
               <CardContent className="flex items-center justify-between py-4">
                 <div className="flex items-center gap-4 min-w-0">
                   <div className="h-11 w-11 rounded-xl flex items-center justify-center shrink-0 transition-all group-hover:glow-sm"
-                    style={{ background: "linear-gradient(135deg, oklch(0.62 0.14 65 / 15%), oklch(0.55 0.15 50 / 15%))" }}>
+                    style={{ background: "linear-gradient(135deg, rgba(166,118,35,0.15), rgba(140,90,30,0.15))" }}>
                     {report.reportType === "overseas" ? (
                       <Globe className="h-5 w-5 text-primary" />
                     ) : (

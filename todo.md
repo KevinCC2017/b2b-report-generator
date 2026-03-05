@@ -30,3 +30,13 @@
 - [x] Frontend: API Key settings page with save/test/remove
 - [x] UI: Redesign color scheme based on ceaimi.com reference (warm dark theme, gold/amber accents)
 - [x] UI: Update all pages to match new ceaimi-inspired color scheme
+- [x] UX: Add Google AI Studio direct link button with shortest-path onboarding guide
+- [x] Backend: Add public (no-auth) report generation endpoint using built-in invokeLLM (Manus credits)
+- [x] Backend: Limit free trial to 1 generation per browser/IP
+- [x] Frontend: Allow unauthenticated users to access form and generate 1 report
+- [x] Frontend: Show trial banner and guide users to register after trial
+- [x] Frontend: Persist trial state in localStorage
+- [x] DB: Add guestReports table for IP-based guest trial tracking
+- [x] Backend: Add public guest report creation + generation routes (using invokeLLM)
+- [x] Frontend: Guest trial flow on landing page (no login required, 1 free report)
+- [x] Frontend: Post-generation CTA to login and save report

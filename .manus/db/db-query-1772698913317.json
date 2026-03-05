@@ -1,0 +1,17 @@
+{
+  "query": "SELECT id, openId, name, email, role FROM users;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 47nHeY6J7Laj9a3.b49eacd4512c --database 7MPz7YCeWc5FQmmdsmqS2Z --execute SELECT id, openId, name, email, role FROM users;",
+  "rows": [
+    {
+      "id": "1",
+      "openId": "bEPSgzEXuZwGDg7NGVZiNn",
+      "name": "Kevin Zhu",
+      "email": "kiven1026@gmail.com",
+      "role": "admin"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\topenId\tname\temail\trole\n1\tbEPSgzEXuZwGDg7NGVZiNn\tKevin Zhu\tkiven1026@gmail.com\tadmin\n",
+  "stderr": "",
+  "execution_time_ms": 1635
+}

@@ -198,7 +198,7 @@ export default function ReportDetail() {
             className="h-full rounded-full transition-all duration-500 ease-out"
             style={{
               width: `${progress}%`,
-              background: "linear-gradient(90deg, oklch(0.62 0.14 65), oklch(0.55 0.15 50))",
+              background: "linear-gradient(90deg, #a67623, #8c5a1e)",
             }}
           />
         </div>
@@ -342,7 +342,7 @@ export default function ReportDetail() {
                   {currentSection.status === "generating" && (
                     <div className="flex flex-col items-center justify-center py-16">
                       <div className="h-16 w-16 rounded-2xl flex items-center justify-center mb-4 glow-sm"
-                        style={{ background: "linear-gradient(135deg, oklch(0.62 0.14 65 / 20%), oklch(0.55 0.15 50 / 20%))" }}>
+                        style={{ background: "linear-gradient(135deg, rgba(166,118,35,0.2), rgba(140,90,30,0.2))" }}>
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                       </div>
                       <p className="text-sm text-foreground mb-1">AI 正在撰写中...</p>

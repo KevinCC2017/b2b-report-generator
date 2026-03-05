@@ -1,0 +1,9 @@
+{
+  "query": "UPDATE users SET role = 'admin' WHERE name = 'Kevin Zhu';",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 47nHeY6J7Laj9a3.b49eacd4512c --database 7MPz7YCeWc5FQmmdsmqS2Z --execute UPDATE users SET role = 'admin' WHERE name = 'Kevin Zhu';",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 1612
+}

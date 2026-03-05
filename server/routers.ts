@@ -17,8 +17,17 @@ import {
   getUserApiKey,
   deleteUserApiKey,
   hasUserApiKey,
+  getGuestReportCountByIp,
+  createGuestReport,
+  getGuestReportById,
+  getGuestReportSections,
+  updateGuestReportStatus,
+  updateGuestSectionContent,
+  updateGuestSectionStatus,
+  updateGuestReportQualityCheck,
 } from "./db";
 import { callGemini, validateGeminiKey, type GeminiMessage } from "./gemini";
+import { invokeLLM, type Message as LLMMessage } from "./_core/llm";
 import { getPromptForSection, buildSystemMessage } from "./promptTemplates";
 import { PROMPT_EXECUTION_ORDER, PROMPT_META, type ReportVariables, type QualityIssue } from "../shared/types";
 import { TRPCError } from "@trpc/server";
@@ -125,6 +134,41 @@ async function requireApiKey(userId: number): Promise<string> {
   return apiKey;
 }
 
+/** Extract client IP from request */
+function getClientIp(req: any): string {
+  const forwarded = req.headers["x-forwarded-for"];
+  if (forwarded) {
+    const ips = typeof forwarded === "string" ? forwarded : forwarded[0];
+    return ips.split(",")[0].trim();
+  }
+  return req.ip || req.connection?.remoteAddress || "unknown";
+}
+
+/** Call built-in LLM (Manus credits) with GeminiMessage format */
+async function callBuiltInLLM(messages: GeminiMessage[]): Promise<string> {
+  const llmMessages: LLMMessage[] = messages.map(m => ({
+    role: m.role as "system" | "user" | "assistant",
+    content: m.content,
+  }));
+
+  const result = await invokeLLM({ messages: llmMessages, maxTokens: 8192 });
+
+  const content = result.choices?.[0]?.message?.content;
+  if (!content) throw new Error("LLM返回内容为空");
+
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content
+      .map(part => {
+        if (typeof part === "string") return part;
+        if (part.type === "text") return part.text;
+        return "";
+      })
+      .join("");
+  }
+  return String(content);
+}
+
 export const appRouter = router({
   system: systemRouter,
   auth: router({
@@ -138,7 +182,6 @@ export const appRouter = router({
 
   /** API Key management */
   apiKey: router({
-    /** Get API key status with masked key and validation state */
     getStatus: protectedProcedure.query(async ({ ctx }) => {
       const has = await hasUserApiKey(ctx.user.id);
       if (!has) {
@@ -149,7 +192,6 @@ export const appRouter = router({
       return { hasKey: true, maskedKey: masked, isValid: null as boolean | null };
     }),
 
-    /** Save API key (with validation) */
     save: protectedProcedure
       .input(z.object({ apiKey: z.string().min(1, "API Key不能为空") }))
       .mutation(async ({ ctx, input }) => {
@@ -164,7 +206,6 @@ export const appRouter = router({
         return { success: true };
       }),
 
-    /** Test existing API key */
     test: protectedProcedure.mutation(async ({ ctx }) => {
       const key = await getUserApiKey(ctx.user.id);
       if (!key) {
@@ -174,19 +215,121 @@ export const appRouter = router({
       return { valid: result.valid, error: result.error || null };
     }),
 
-    /** Delete API key */
     remove: protectedProcedure.mutation(async ({ ctx }) => {
       await deleteUserApiKey(ctx.user.id);
       return { success: true };
     }),
   }),
 
+  /** ==================== Guest (Free Trial) Routes ==================== */
+  guest: router({
+    /** Check if guest has remaining trial */
+    checkTrial: publicProcedure.query(async ({ ctx }) => {
+      const ip = getClientIp(ctx.req);
+      const count = await getGuestReportCountByIp(ip);
+      return { hasTrialRemaining: count === 0, usedCount: count };
+    }),
+
+    /** Create guest report and start generation (uses built-in LLM / Manus credits) */
+    createAndGenerate: publicProcedure
+      .input(reportVariablesSchema)
+      .mutation(async ({ ctx, input }) => {
+        const ip = getClientIp(ctx.req);
+        const count = await getGuestReportCountByIp(ip);
+
+        if (count >= 1) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "免费体验次数已用完，请登录并配置 API Key 继续使用",
+          });
+        }
+
+        const reportId = await createGuestReport({
+          ipAddress: ip,
+          industryNameCn: input.industryNameCn,
+          industryNameEn: input.industryNameEn,
+          hsCode: input.hsCode || null,
+          reportType: input.reportType,
+          targetRegion: input.targetRegion,
+          companyName: input.companyName,
+          status: "generating",
+          currentPromptIndex: 0,
+        });
+
+        // Run generation in background using built-in LLM
+        generateGuestAllSections(reportId).catch(err => {
+          console.error("[Guest Report Generation Error]", err);
+          updateGuestReportStatus(reportId, "error");
+        });
+
+        return { reportId };
+      }),
+
+    /** Get guest report with sections */
+    get: publicProcedure
+      .input(z.object({ reportId: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const report = await getGuestReportById(input.reportId);
+        if (!report) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Report not found" });
+        }
+        const sections = await getGuestReportSections(input.reportId);
+        const orderMap = new Map(PROMPT_EXECUTION_ORDER.map((p, i) => [p as number, i]));
+        sections.sort((a, b) => (orderMap.get(a.promptNumber) ?? 99) - (orderMap.get(b.promptNumber) ?? 99));
+        return { report, sections };
+      }),
+
+    /** Export guest report as markdown */
+    exportMarkdown: publicProcedure
+      .input(z.object({
+        reportId: z.number(),
+        mode: z.enum(["full", "brief"]),
+      }))
+      .query(async ({ ctx, input }) => {
+        const report = await getGuestReportById(input.reportId);
+        if (!report) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Report not found" });
+        }
+        const sections = await getGuestReportSections(input.reportId);
+        const orderMap = new Map(PROMPT_EXECUTION_ORDER.map((p, i) => [p as number, i]));
+        sections.sort((a, b) => (orderMap.get(a.promptNumber) ?? 99) - (orderMap.get(b.promptNumber) ?? 99));
+
+        const reportTypeLabel = report.reportType === "domestic" ? "国内营销" : "出海营销";
+        let markdown = `# ${report.industryNameCn}行业${reportTypeLabel}线上营销机会洞察报告\n\n`;
+        markdown += `> 出品方：${report.companyName} | 目标区域：${report.targetRegion} | 生成日期：${new Date().toLocaleDateString("zh-CN")}\n\n`;
+        markdown += `---\n\n`;
+
+        if (input.mode === "brief") {
+          const execSummary = sections.find(s => s.promptNumber === 1);
+          const priorityMatrix = sections.find(s => s.promptNumber === 4);
+          const actionRoadmap = sections.find(s => s.promptNumber === 15);
+
+          if (execSummary?.content) markdown += `## 执行摘要\n\n${execSummary.content}\n\n---\n\n`;
+          if (priorityMatrix?.content) markdown += `## 市场优先级矩阵\n\n${priorityMatrix.content}\n\n---\n\n`;
+          if (actionRoadmap?.content) markdown += `## 行动路线图\n\n${actionRoadmap.content}\n\n`;
+        } else {
+          const displayOrder = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+          for (const promptNum of displayOrder) {
+            const section = sections.find(s => s.promptNumber === promptNum);
+            if (section?.content) {
+              const meta = PROMPT_META[promptNum];
+              const heading = meta.chapterLabel === "执行摘要" || meta.chapterLabel === "附录"
+                ? `## ${meta.title}`
+                : `## ${meta.chapterLabel} ${meta.title}`;
+              markdown += `${heading}\n\n${section.content}\n\n---\n\n`;
+            }
+          }
+        }
+
+        return { markdown, filename: `${report.industryNameCn}_${reportTypeLabel}_报告_${input.mode === "brief" ? "精简版" : "完整版"}.md` };
+      }),
+  }),
+
+  /** ==================== Authenticated Report Routes ==================== */
   report: router({
-    /** Create a new report with variables */
     create: protectedProcedure
       .input(reportVariablesSchema)
       .mutation(async ({ ctx, input }) => {
-        // Check API key before creating
         await requireApiKey(ctx.user.id);
 
         const reportId = await createReport({
@@ -203,12 +346,10 @@ export const appRouter = router({
         return { reportId };
       }),
 
-    /** List user's reports */
     list: protectedProcedure.query(async ({ ctx }) => {
       return getReportsByUserId(ctx.user.id);
     }),
 
-    /** Get single report with sections */
     get: protectedProcedure
       .input(z.object({ reportId: z.number() }))
       .query(async ({ ctx, input }) => {
@@ -222,7 +363,6 @@ export const appRouter = router({
         return { report, sections };
       }),
 
-    /** Delete a report */
     delete: protectedProcedure
       .input(z.object({ reportId: z.number() }))
       .mutation(async ({ ctx, input }) => {
@@ -234,7 +374,6 @@ export const appRouter = router({
         return { success: true };
       }),
 
-    /** Generate a single section */
     generateSection: protectedProcedure
       .input(z.object({ reportId: z.number(), sectionId: z.number() }))
       .mutation(async ({ ctx, input }) => {
@@ -272,7 +411,6 @@ export const appRouter = router({
         }
       }),
 
-    /** Generate all sections sequentially */
     generateAll: protectedProcedure
       .input(z.object({ reportId: z.number() }))
       .mutation(async ({ ctx, input }) => {
@@ -285,16 +423,14 @@ export const appRouter = router({
 
         await updateReportStatus(input.reportId, "generating", 0);
 
-        // Run generation in background (non-blocking)
         generateAllSections(input.reportId, apiKey).catch(err => {
           console.error("[Report Generation Error]", err);
           updateReportStatus(input.reportId, "error");
         });
 
-        return { success: true, message: "Generation started" };
+        return { started: true };
       }),
 
-    /** Update section content manually */
     updateSection: protectedProcedure
       .input(z.object({
         reportId: z.number(),
@@ -310,7 +446,6 @@ export const appRouter = router({
         return { success: true };
       }),
 
-    /** Run quality check */
     qualityCheck: protectedProcedure
       .input(z.object({ reportId: z.number() }))
       .mutation(async ({ ctx, input }) => {
@@ -324,7 +459,6 @@ export const appRouter = router({
         return { issues };
       }),
 
-    /** Export report as markdown */
     exportMarkdown: protectedProcedure
       .input(z.object({
         reportId: z.number(),
@@ -349,15 +483,9 @@ export const appRouter = router({
           const priorityMatrix = sections.find(s => s.promptNumber === 4);
           const actionRoadmap = sections.find(s => s.promptNumber === 15);
 
-          if (execSummary?.content) {
-            markdown += `## 执行摘要\n\n${execSummary.content}\n\n---\n\n`;
-          }
-          if (priorityMatrix?.content) {
-            markdown += `## 市场优先级矩阵\n\n${priorityMatrix.content}\n\n---\n\n`;
-          }
-          if (actionRoadmap?.content) {
-            markdown += `## 行动路线图\n\n${actionRoadmap.content}\n\n`;
-          }
+          if (execSummary?.content) markdown += `## 执行摘要\n\n${execSummary.content}\n\n---\n\n`;
+          if (priorityMatrix?.content) markdown += `## 市场优先级矩阵\n\n${priorityMatrix.content}\n\n---\n\n`;
+          if (actionRoadmap?.content) markdown += `## 行动路线图\n\n${actionRoadmap.content}\n\n`;
         } else {
           const displayOrder = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
           for (const promptNum of displayOrder) {
@@ -413,7 +541,7 @@ function buildGeminiMessages(
   return messages;
 }
 
-/** Background function to generate all sections sequentially */
+/** Background function to generate all sections sequentially (authenticated, uses Gemini) */
 async function generateAllSections(reportId: number, apiKey: string) {
   const report = await getReportById(reportId);
   if (!report) throw new Error("Report not found");
@@ -434,7 +562,6 @@ async function generateAllSections(reportId: number, apiKey: string) {
     const section = allSections.find(s => s.promptNumber === promptNum);
     if (!section) continue;
 
-    // Skip already completed sections
     if (section.status === "completed" && section.content) continue;
 
     await updateReportStatus(reportId, "generating", i);
@@ -445,24 +572,69 @@ async function generateAllSections(reportId: number, apiKey: string) {
       const content = await callGemini({ apiKey, messages, maxTokens: 8192 });
 
       await updateSectionContent(section.id, content, "completed");
-      // Update in-memory reference for subsequent context
       section.content = content;
       section.status = "completed";
     } catch (error: any) {
       console.error(`[Section ${promptNum} Error]`, error.message);
       await updateSectionContent(section.id, "", "error", error.message || "Generation failed");
       section.status = "error";
-      // Continue to next section even if one fails
     }
   }
 
-  // Run quality check after all sections are done
   const finalSections = await getReportSections(reportId);
   const issues = runQualityCheck(finalSections, report.reportType);
   await updateReportQualityCheck(reportId, issues);
 
   const hasErrors = finalSections.some(s => s.status === "error");
   await updateReportStatus(reportId, hasErrors ? "error" : "completed", PROMPT_EXECUTION_ORDER.length);
+}
+
+/** Background function to generate all guest sections sequentially (uses built-in LLM / Manus credits) */
+async function generateGuestAllSections(reportId: number) {
+  const report = await getGuestReportById(reportId);
+  if (!report) throw new Error("Guest report not found");
+
+  const vars: ReportVariables = {
+    industryNameCn: report.industryNameCn,
+    industryNameEn: report.industryNameEn,
+    hsCode: report.hsCode || undefined,
+    reportType: report.reportType as "domestic" | "overseas",
+    targetRegion: report.targetRegion,
+    companyName: report.companyName,
+  };
+
+  const allSections = await getGuestReportSections(reportId);
+
+  for (let i = 0; i < PROMPT_EXECUTION_ORDER.length; i++) {
+    const promptNum = PROMPT_EXECUTION_ORDER[i];
+    const section = allSections.find(s => s.promptNumber === promptNum);
+    if (!section) continue;
+
+    if (section.status === "completed" && section.content) continue;
+
+    await updateGuestReportStatus(reportId, "generating", i);
+    await updateGuestSectionStatus(section.id, "generating");
+
+    try {
+      const messages = buildGeminiMessages(vars, section, allSections);
+      const content = await callBuiltInLLM(messages);
+
+      await updateGuestSectionContent(section.id, content, "completed");
+      section.content = content;
+      section.status = "completed";
+    } catch (error: any) {
+      console.error(`[Guest Section ${promptNum} Error]`, error.message);
+      await updateGuestSectionContent(section.id, "", "error", error.message || "Generation failed");
+      section.status = "error";
+    }
+  }
+
+  const finalSections = await getGuestReportSections(reportId);
+  const issues = runQualityCheck(finalSections, report.reportType);
+  await updateGuestReportQualityCheck(reportId, issues);
+
+  const hasErrors = finalSections.some(s => s.status === "error");
+  await updateGuestReportStatus(reportId, hasErrors ? "error" : "completed", PROMPT_EXECUTION_ORDER.length);
 }
 
 export type AppRouter = typeof appRouter;

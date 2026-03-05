@@ -6,31 +6,44 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
-import { Loader2, Sparkles, Zap, Globe, MapPin } from "lucide-react";
-import { useState } from "react";
-import { useLocation } from "wouter";
+import { getLoginUrl } from "@/const";
+import {
+  Loader2, Sparkles, Zap, Globe, MapPin, ArrowRight, FileText,
+  BarChart3, Shield, Clock, CheckCircle2, LogIn, ChevronRight,
+} from "lucide-react";
+import { useState, useEffect } from "react";
+import { useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
 
-export default function Home() {
-  const { user } = useAuth();
-  const [, setLocation] = useLocation();
-  const [form, setForm] = useState({
-    industryNameCn: "",
-    industryNameEn: "",
-    hsCode: "",
-    reportType: "" as "domestic" | "overseas" | "",
-    targetRegion: "",
-    companyName: "",
-  });
+/** Report form used by both guest and authenticated flows */
+function ReportForm({
+  onSubmit,
+  isPending,
+  submitLabel,
+  submitIcon,
+}: {
+  onSubmit: (form: {
+    industryNameCn: string;
+    industryNameEn: string;
+    hsCode: string;
+    reportType: "domestic" | "overseas";
+    targetRegion: string;
+    companyName: string;
+  }) => void;
+  isPending: boolean;
+  submitLabel: string;
+  submitIcon: React.ReactNode;
+}) {
+  const search = useSearch();
+  const params = new URLSearchParams(search);
 
-  const createReport = trpc.report.create.useMutation({
-    onSuccess: (data) => {
-      toast.success("报告创建成功");
-      setLocation(`/report/${data.reportId}`);
-    },
-    onError: (err) => {
-      toast.error(`创建失败：${err.message}`);
-    },
+  const [form, setForm] = useState({
+    industryNameCn: params.get("cn") || "",
+    industryNameEn: params.get("en") || "",
+    hsCode: params.get("hs") || "",
+    reportType: (params.get("type") || "") as "domestic" | "overseas" | "",
+    targetRegion: params.get("region") || "",
+    companyName: params.get("company") || "",
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -43,14 +56,7 @@ export default function Home() {
       toast.error("出海营销报告需要填写HS编码");
       return;
     }
-    createReport.mutate({
-      industryNameCn: form.industryNameCn,
-      industryNameEn: form.industryNameEn,
-      hsCode: form.hsCode || undefined,
-      reportType: form.reportType as "domestic" | "overseas",
-      targetRegion: form.targetRegion,
-      companyName: form.companyName,
-    });
+    onSubmit(form as any);
   };
 
   const presets = [
@@ -72,21 +78,7 @@ export default function Home() {
   ];
 
   return (
-    <div className="max-w-3xl mx-auto space-y-8">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-          <div className="h-8 w-8 rounded-lg flex items-center justify-center"
-            style={{ background: "linear-gradient(135deg, oklch(0.62 0.14 65), oklch(0.55 0.15 50))" }}>
-            <Sparkles className="h-4 w-4 text-white" />
-          </div>
-          <span className="gradient-text">新建行业报告</span>
-        </h1>
-        <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-          填写以下变量信息，系统将自动生成完整的行业线上营销机会洞察报告（共 17 个章节）
-        </p>
-      </div>
-
+    <>
       {/* Quick presets */}
       <div className="glass-card rounded-xl p-4">
         <div className="flex items-center gap-2 mb-3">
@@ -119,7 +111,6 @@ export default function Home() {
         </CardHeader>
         <CardContent className="pt-6">
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Industry Name */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="industryNameCn" className="text-sm text-muted-foreground">
@@ -149,7 +140,6 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Report Type */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label className="text-sm text-muted-foreground">
@@ -194,7 +184,6 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Target Region */}
             <div className="space-y-2">
               <Label htmlFor="targetRegion" className="text-sm text-muted-foreground">
                 目标区域 <span className="text-primary">*</span>
@@ -217,7 +206,6 @@ export default function Home() {
               </p>
             </div>
 
-            {/* Company Name */}
             <div className="space-y-2">
               <Label htmlFor="companyName" className="text-sm text-muted-foreground">
                 报告出品方（公司简称）<span className="text-primary">*</span>
@@ -232,23 +220,22 @@ export default function Home() {
               />
             </div>
 
-            {/* Submit */}
             <div className="flex justify-end pt-6 border-t border-border/20">
               <Button
                 type="submit"
                 size="lg"
-                disabled={createReport.isPending}
+                disabled={isPending}
                 className="min-w-[180px] btn-gradient border-0 h-11 text-base font-medium rounded-xl"
               >
-                {createReport.isPending ? (
+                {isPending ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin mr-2" />
                     创建中...
                   </>
                 ) : (
                   <>
-                    <Sparkles className="h-4 w-4 mr-2" />
-                    创建报告
+                    {submitIcon}
+                    {submitLabel}
                   </>
                 )}
               </Button>
@@ -256,6 +243,273 @@ export default function Home() {
           </form>
         </CardContent>
       </Card>
+    </>
+  );
+}
+
+/** Landing page for unauthenticated users */
+function LandingPage() {
+  const [, setLocation] = useLocation();
+  const [showForm, setShowForm] = useState(false);
+
+  const { data: trialStatus } = trpc.guest.checkTrial.useQuery();
+  const createGuest = trpc.guest.createAndGenerate.useMutation({
+    onSuccess: (data) => {
+      toast.success("报告开始生成，请耐心等待...");
+      setLocation(`/guest-report/${data.reportId}`);
+    },
+    onError: (err) => {
+      toast.error(err.message);
+    },
+  });
+
+  const hasTrialRemaining = trialStatus?.hasTrialRemaining ?? true;
+
+  const features = [
+    { icon: <BarChart3 className="h-5 w-5" />, title: "17 章节深度分析", desc: "从市场需求到行动路线图，覆盖完整决策链" },
+    { icon: <Globe className="h-5 w-5" />, title: "国内 + 出海双线", desc: "同时支持国内营销和出海营销两种场景" },
+    { icon: <Shield className="h-5 w-5" />, title: "质量检查系统", desc: "自动检测数据来源缺失、变量未替换等问题" },
+    { icon: <Clock className="h-5 w-5" />, title: "10 分钟出报告", desc: "AI 自动撰写，支持逐章编辑和重新生成" },
+  ];
+
+  if (showForm) {
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
+          {/* Back to landing */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowForm(false)}
+            className="text-muted-foreground hover:text-foreground -ml-2"
+          >
+            <ChevronRight className="h-4 w-4 mr-1 rotate-180" />
+            返回首页
+          </Button>
+
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
+              <div className="h-8 w-8 rounded-lg flex items-center justify-center"
+                style={{ background: "linear-gradient(135deg, #a67623, #8c5a1e)" }}>
+                <Sparkles className="h-4 w-4 text-white" />
+              </div>
+              <span className="gradient-text">免费体验</span>
+            </h1>
+            <p className="text-sm text-muted-foreground mt-2">
+              无需注册，填写变量即可生成一份完整的行业报告（限 1 次）
+            </p>
+          </div>
+
+          <ReportForm
+            onSubmit={(form) => createGuest.mutate(form)}
+            isPending={createGuest.isPending}
+            submitLabel="免费生成报告"
+            submitIcon={<Sparkles className="h-4 w-4 mr-2" />}
+          />
+
+          <p className="text-xs text-center text-muted-foreground/50">
+            免费体验使用系统积分，每个IP限 1 次 · 登录后可使用自己的 API Key 无限生成
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Top nav */}
+      <nav className="border-b border-border/30 bg-background/80 backdrop-blur-md sticky top-0 z-50">
+        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="h-5 w-5 text-primary" />
+            <span className="font-semibold tracking-tight gradient-text">B2B 行业报告生成器</span>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => window.location.href = getLoginUrl()}
+            className="border-primary/30 text-primary hover:bg-primary/10"
+          >
+            <LogIn className="h-3.5 w-3.5 mr-1.5" />
+            登录
+          </Button>
+        </div>
+      </nav>
+
+      {/* Hero */}
+      <section className="relative overflow-hidden">
+        {/* Background glow */}
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[400px] rounded-full opacity-[0.08]"
+            style={{ background: "radial-gradient(circle, #c9993a, transparent 70%)" }} />
+        </div>
+
+        <div className="max-w-4xl mx-auto px-4 pt-20 pb-16 text-center relative z-10">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-primary/20 bg-primary/5 mb-6">
+            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            <span className="text-xs text-primary font-medium">AI 驱动 · 17 章节 · 10 分钟出报告</span>
+          </div>
+
+          <h1 className="text-4xl md:text-5xl font-bold tracking-tight leading-tight mb-5">
+            <span className="text-foreground">一键生成</span>
+            <br />
+            <span className="gradient-text">垂直行业线上营销洞察报告</span>
+          </h1>
+
+          <p className="text-lg text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed">
+            帮助 B2B 企业快速了解目标市场的线上营销机会，<br className="hidden md:block" />
+            从需求分析到行动路线图，用数据驱动决策。
+          </p>
+
+          <div className="flex items-center justify-center gap-3 flex-wrap">
+            {hasTrialRemaining ? (
+              <Button
+                size="lg"
+                onClick={() => setShowForm(true)}
+                className="btn-gradient border-0 h-12 px-8 text-base font-medium rounded-xl"
+              >
+                <Sparkles className="h-4 w-4 mr-2" />
+                免费体验一次
+                <ArrowRight className="h-4 w-4 ml-2" />
+              </Button>
+            ) : (
+              <Button
+                size="lg"
+                onClick={() => window.location.href = getLoginUrl()}
+                className="btn-gradient border-0 h-12 px-8 text-base font-medium rounded-xl"
+              >
+                <LogIn className="h-4 w-4 mr-2" />
+                登录后继续使用
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={() => window.location.href = getLoginUrl()}
+              className="h-12 px-8 text-base rounded-xl border-border/50"
+            >
+              <LogIn className="h-4 w-4 mr-2" />
+              登录
+            </Button>
+          </div>
+
+          {!hasTrialRemaining && (
+            <p className="text-xs text-muted-foreground/60 mt-3">
+              免费体验次数已用完，登录后配置自己的 API Key 可无限生成
+            </p>
+          )}
+        </div>
+      </section>
+
+      {/* Features */}
+      <section className="max-w-5xl mx-auto px-4 pb-20">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {features.map((f, i) => (
+            <div key={i} className="glass-card rounded-xl p-5 border border-border/20 hover:border-primary/20 transition-all group">
+              <div className="h-10 w-10 rounded-lg flex items-center justify-center mb-3 group-hover:glow-sm transition-all"
+                style={{ background: "linear-gradient(135deg, rgba(166,118,35,0.15), rgba(140,90,30,0.15))" }}>
+                <div className="text-primary">{f.icon}</div>
+              </div>
+              <h3 className="font-semibold text-sm mb-1.5">{f.title}</h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">{f.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Report structure preview */}
+      <section className="max-w-5xl mx-auto px-4 pb-20">
+        <div className="text-center mb-10">
+          <h2 className="text-2xl font-bold gradient-text mb-2">报告包含什么？</h2>
+          <p className="text-muted-foreground text-sm">5 大章节 · 17 个分析模块 · 完整的决策支撑体系</p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+          {[
+            { ch: "第一章", title: "需求地图", items: ["市场规模", "地区深度分析", "优先级矩阵"] },
+            { ch: "第二章", title: "数字营销生态", items: ["基础设施", "平台生态", "买家画像"] },
+            { ch: "第三章", title: "竞争格局", items: ["现状扫描", "标杆案例", "差距分析"] },
+            { ch: "第四章", title: "进入策略", items: ["渠道组合", "合规风险", "避坑指南"] },
+            { ch: "第五章", title: "行动路线图", items: ["分阶段计划", "KPI指标", "预算规划"] },
+          ].map((ch, i) => (
+            <div key={i} className="glass-card rounded-xl p-4 border border-border/20">
+              <div className="text-xs text-primary font-medium mb-1">{ch.ch}</div>
+              <div className="font-semibold text-sm mb-3">{ch.title}</div>
+              <div className="space-y-1.5">
+                {ch.items.map((item, j) => (
+                  <div key={j} className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <CheckCircle2 className="h-3 w-3 text-primary/60 shrink-0" />
+                    {item}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t border-border/20 py-8">
+        <div className="max-w-6xl mx-auto px-4 text-center text-xs text-muted-foreground/50">
+          B2B 行业报告生成器 · AI 驱动的线上营销洞察
+        </div>
+      </footer>
     </div>
   );
+}
+
+/** Authenticated new report page */
+function AuthenticatedHome() {
+  const [, setLocation] = useLocation();
+
+  const createReport = trpc.report.create.useMutation({
+    onSuccess: (data) => {
+      toast.success("报告创建成功");
+      setLocation(`/report/${data.reportId}`);
+    },
+    onError: (err) => {
+      toast.error(`创建失败：${err.message}`);
+    },
+  });
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-8">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
+          <div className="h-8 w-8 rounded-lg flex items-center justify-center"
+            style={{ background: "linear-gradient(135deg, #a67623, #8c5a1e)" }}>
+            <Sparkles className="h-4 w-4 text-white" />
+          </div>
+          <span className="gradient-text">新建行业报告</span>
+        </h1>
+        <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+          填写以下变量信息，系统将自动生成完整的行业线上营销机会洞察报告（共 17 个章节）
+        </p>
+      </div>
+
+      <ReportForm
+        onSubmit={(form) => createReport.mutate(form)}
+        isPending={createReport.isPending}
+        submitLabel="创建报告"
+        submitIcon={<Sparkles className="h-4 w-4 mr-2" />}
+      />
+    </div>
+  );
+}
+
+export default function Home() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LandingPage />;
+  }
+
+  return <AuthenticatedHome />;
 }

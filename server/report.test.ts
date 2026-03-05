@@ -239,6 +239,51 @@ describe("Router Input Validation", () => {
   });
 });
 
+// ==================== Guest Trial Tests ====================
+
+describe("Guest Trial Routes", () => {
+  function createGuestContext(): { ctx: TrpcContext } {
+    const ctx: TrpcContext = {
+      user: null,
+      req: {
+        protocol: "https",
+        headers: {
+          "x-forwarded-for": "192.168.1.100",
+        },
+        ip: "192.168.1.100",
+      } as TrpcContext["req"],
+      res: {
+        clearCookie: () => {},
+      } as TrpcContext["res"],
+    };
+    return { ctx };
+  }
+
+  it("checkTrial returns trial status for guest", async () => {
+    const { ctx } = createGuestContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.guest.checkTrial();
+    expect(result).toHaveProperty("hasTrialRemaining");
+    expect(result).toHaveProperty("usedCount");
+    expect(typeof result.hasTrialRemaining).toBe("boolean");
+    expect(typeof result.usedCount).toBe("number");
+  });
+
+  it("guest.createAndGenerate rejects empty industry name", async () => {
+    const { ctx } = createGuestContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(
+      caller.guest.createAndGenerate({
+        industryNameCn: "",
+        industryNameEn: "Test",
+        reportType: "overseas",
+        targetRegion: "Asia",
+        companyName: "Test Co",
+      })
+    ).rejects.toThrow();
+  });
+});
+
 // ==================== Export Format Tests ====================
 
 describe("Export Markdown Format", () => {

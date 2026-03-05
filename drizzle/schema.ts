@@ -60,3 +60,46 @@ export const reportSections = mysqlTable("reportSections", {
 
 export type ReportSection = typeof reportSections.$inferSelect;
 export type InsertReportSection = typeof reportSections.$inferInsert;
+
+/** Guest trial reports - tracked by IP, limited to 1 per IP */
+export const guestReports = mysqlTable("guestReports", {
+  id: int("id").autoincrement().primaryKey(),
+  /** Client IP address */
+  ipAddress: varchar("ipAddress", { length: 45 }).notNull(),
+  /** Session ID from cookie for additional tracking */
+  sessionId: varchar("sessionId", { length: 64 }),
+  /** Report variables (same as regular reports) */
+  industryNameCn: varchar("industryNameCn", { length: 200 }).notNull(),
+  industryNameEn: varchar("industryNameEn", { length: 200 }).notNull(),
+  hsCode: varchar("hsCode", { length: 20 }),
+  reportType: mysqlEnum("reportType", ["domestic", "overseas"]).notNull(),
+  targetRegion: varchar("targetRegion", { length: 500 }).notNull(),
+  companyName: varchar("companyName", { length: 200 }).notNull(),
+  /** Status */
+  status: mysqlEnum("status", ["draft", "generating", "completed", "error"]).default("draft").notNull(),
+  currentPromptIndex: int("currentPromptIndex").default(0),
+  /** Quality check results stored as JSON */
+  qualityCheckResults: json("qualityCheckResults"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type GuestReport = typeof guestReports.$inferSelect;
+export type InsertGuestReport = typeof guestReports.$inferInsert;
+
+/** Guest report sections */
+export const guestReportSections = mysqlTable("guestReportSections", {
+  id: int("id").autoincrement().primaryKey(),
+  guestReportId: int("guestReportId").notNull(),
+  promptNumber: int("promptNumber").notNull(),
+  title: varchar("title", { length: 300 }).notNull(),
+  chapterLabel: varchar("chapterLabel", { length: 50 }).notNull(),
+  content: text("content"),
+  status: mysqlEnum("status", ["pending", "generating", "completed", "error"]).default("pending").notNull(),
+  errorMessage: text("errorMessage"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type GuestReportSection = typeof guestReportSections.$inferSelect;
+export type InsertGuestReportSection = typeof guestReportSections.$inferInsert;
