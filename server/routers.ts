@@ -13,10 +13,15 @@ import {
   updateSectionStatus,
   deleteReport,
   updateReportQualityCheck,
+  saveUserApiKey,
+  getUserApiKey,
+  deleteUserApiKey,
+  hasUserApiKey,
 } from "./db";
-import { invokeLLM } from "./_core/llm";
+import { callGemini, validateGeminiKey, type GeminiMessage } from "./gemini";
 import { getPromptForSection, buildSystemMessage } from "./promptTemplates";
 import { PROMPT_EXECUTION_ORDER, PROMPT_META, type ReportVariables, type QualityIssue } from "../shared/types";
+import { TRPCError } from "@trpc/server";
 
 const reportVariablesSchema = z.object({
   industryNameCn: z.string().min(1, "行业名称不能为空"),
@@ -35,7 +40,6 @@ function runQualityCheck(sections: Array<{ promptNumber: number; title: string; 
     const content = section.content || "";
     const sectionLabel = `${section.title}`;
 
-    // Check empty sections
     if (section.status === "completed" && (!content || content.trim().length < 50)) {
       issues.push({
         type: "empty_section",
@@ -58,7 +62,6 @@ function runQualityCheck(sections: Array<{ promptNumber: number; title: string; 
 
     if (section.status !== "completed") continue;
 
-    // Check for remaining placeholders
     const placeholderRegex = /\{\{[^}]+\}\}/g;
     const placeholders = content.match(placeholderRegex);
     if (placeholders) {
@@ -70,7 +73,6 @@ function runQualityCheck(sections: Array<{ promptNumber: number; title: string; 
       });
     }
 
-    // Check for missing data sources (skip for init and appendix)
     if (section.promptNumber !== 0 && section.promptNumber !== 16) {
       const hasSource = /来源|数据来源|Source|source|据.*统计|根据.*数据|Statista|Comtrade|统计局|工信部|DataReportal/i.test(content);
       if (!hasSource) {
@@ -83,7 +85,6 @@ function runQualityCheck(sections: Array<{ promptNumber: number; title: string; 
       }
     }
 
-    // Check scenario mismatch
     if (reportType === "domestic") {
       const overseasOnly = /Google Ads|LinkedIn|Facebook Ads|Alibaba\.com|UN Comtrade/i.test(content);
       const hasDomestic = /百度|抖音|微信|1688|国家统计局|工信部/i.test(content);
@@ -112,6 +113,18 @@ function runQualityCheck(sections: Array<{ promptNumber: number; title: string; 
   return issues;
 }
 
+/** Get user's API key or throw error */
+async function requireApiKey(userId: number): Promise<string> {
+  const apiKey = await getUserApiKey(userId);
+  if (!apiKey) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "请先在设置页面配置你的 Gemini API Key",
+    });
+  }
+  return apiKey;
+}
+
 export const appRouter = router({
   system: systemRouter,
   auth: router({
@@ -123,11 +136,59 @@ export const appRouter = router({
     }),
   }),
 
+  /** API Key management */
+  apiKey: router({
+    /** Get API key status with masked key and validation state */
+    getStatus: protectedProcedure.query(async ({ ctx }) => {
+      const has = await hasUserApiKey(ctx.user.id);
+      if (!has) {
+        return { hasKey: false, maskedKey: null, isValid: null };
+      }
+      const key = await getUserApiKey(ctx.user.id);
+      const masked = key ? key.slice(0, 6) + "..." + key.slice(-4) : null;
+      return { hasKey: true, maskedKey: masked, isValid: null as boolean | null };
+    }),
+
+    /** Save API key (with validation) */
+    save: protectedProcedure
+      .input(z.object({ apiKey: z.string().min(1, "API Key不能为空") }))
+      .mutation(async ({ ctx, input }) => {
+        const validation = await validateGeminiKey(input.apiKey);
+        if (!validation.valid) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: validation.error || "API Key验证失败",
+          });
+        }
+        await saveUserApiKey(ctx.user.id, input.apiKey);
+        return { success: true };
+      }),
+
+    /** Test existing API key */
+    test: protectedProcedure.mutation(async ({ ctx }) => {
+      const key = await getUserApiKey(ctx.user.id);
+      if (!key) {
+        return { valid: false, error: "未配置 API Key" };
+      }
+      const result = await validateGeminiKey(key);
+      return { valid: result.valid, error: result.error || null };
+    }),
+
+    /** Delete API key */
+    remove: protectedProcedure.mutation(async ({ ctx }) => {
+      await deleteUserApiKey(ctx.user.id);
+      return { success: true };
+    }),
+  }),
+
   report: router({
     /** Create a new report with variables */
     create: protectedProcedure
       .input(reportVariablesSchema)
       .mutation(async ({ ctx, input }) => {
+        // Check API key before creating
+        await requireApiKey(ctx.user.id);
+
         const reportId = await createReport({
           userId: ctx.user.id,
           industryNameCn: input.industryNameCn,
@@ -153,10 +214,9 @@ export const appRouter = router({
       .query(async ({ ctx, input }) => {
         const report = await getReportById(input.reportId);
         if (!report || report.userId !== ctx.user.id) {
-          throw new Error("Report not found");
+          throw new TRPCError({ code: "NOT_FOUND", message: "Report not found" });
         }
         const sections = await getReportSections(input.reportId);
-        // Sort sections by execution order
         const orderMap = new Map(PROMPT_EXECUTION_ORDER.map((p, i) => [p as number, i]));
         sections.sort((a, b) => (orderMap.get(a.promptNumber) ?? 99) - (orderMap.get(b.promptNumber) ?? 99));
         return { report, sections };
@@ -168,7 +228,7 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const report = await getReportById(input.reportId);
         if (!report || report.userId !== ctx.user.id) {
-          throw new Error("Report not found");
+          throw new TRPCError({ code: "NOT_FOUND", message: "Report not found" });
         }
         await deleteReport(input.reportId);
         return { success: true };
@@ -178,14 +238,16 @@ export const appRouter = router({
     generateSection: protectedProcedure
       .input(z.object({ reportId: z.number(), sectionId: z.number() }))
       .mutation(async ({ ctx, input }) => {
+        const apiKey = await requireApiKey(ctx.user.id);
+
         const report = await getReportById(input.reportId);
         if (!report || report.userId !== ctx.user.id) {
-          throw new Error("Report not found");
+          throw new TRPCError({ code: "NOT_FOUND", message: "Report not found" });
         }
 
         const sections = await getReportSections(input.reportId);
         const section = sections.find(s => s.id === input.sectionId);
-        if (!section) throw new Error("Section not found");
+        if (!section) throw new TRPCError({ code: "NOT_FOUND", message: "Section not found" });
 
         const vars: ReportVariables = {
           industryNameCn: report.industryNameCn,
@@ -196,51 +258,17 @@ export const appRouter = router({
           companyName: report.companyName,
         };
 
-        // Mark section as generating
         await updateSectionStatus(section.id, "generating");
 
         try {
-          const systemMsg = buildSystemMessage(vars);
-          const userPrompt = getPromptForSection(section.promptNumber, vars);
-
-          // Build context from previously completed sections
-          const completedSections = sections
-            .filter(s => s.status === "completed" && s.id !== section.id && s.content)
-            .sort((a, b) => {
-              const orderMap = new Map(PROMPT_EXECUTION_ORDER.map((p, i) => [p as number, i]));
-              return (orderMap.get(a.promptNumber) ?? 99) - (orderMap.get(b.promptNumber) ?? 99);
-            });
-
-          const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
-            { role: "system", content: systemMsg },
-          ];
-
-          // Add context from prior sections (summarized to save tokens)
-          if (completedSections.length > 0) {
-            const contextSummary = completedSections
-              .map(s => `### ${s.chapterLabel} ${s.title}\n${(s.content || "").slice(0, 800)}...`)
-              .join("\n\n");
-            messages.push({
-              role: "user",
-              content: `以下是已完成的报告章节摘要，请在此基础上继续分析，保持数据和结论的一致性：\n\n${contextSummary}`,
-            });
-            messages.push({
-              role: "assistant",
-              content: "好的，我已经了解了之前章节的分析内容，将在此基础上保持一致性继续撰写。",
-            });
-          }
-
-          messages.push({ role: "user", content: userPrompt });
-
-          const response = await invokeLLM({ messages });
-          const rawContent = response.choices?.[0]?.message?.content;
-          const content = typeof rawContent === "string" ? rawContent : (rawContent?.map((c: any) => c.text || "").join("") || "");
+          const messages = buildGeminiMessages(vars, section, sections);
+          const content = await callGemini({ apiKey, messages, maxTokens: 8192 });
 
           await updateSectionContent(section.id, content, "completed");
           return { success: true, content };
         } catch (error: any) {
           await updateSectionContent(section.id, "", "error", error.message || "Generation failed");
-          throw error;
+          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: error.message });
         }
       }),
 
@@ -248,15 +276,17 @@ export const appRouter = router({
     generateAll: protectedProcedure
       .input(z.object({ reportId: z.number() }))
       .mutation(async ({ ctx, input }) => {
+        const apiKey = await requireApiKey(ctx.user.id);
+
         const report = await getReportById(input.reportId);
         if (!report || report.userId !== ctx.user.id) {
-          throw new Error("Report not found");
+          throw new TRPCError({ code: "NOT_FOUND", message: "Report not found" });
         }
 
         await updateReportStatus(input.reportId, "generating", 0);
 
         // Run generation in background (non-blocking)
-        generateAllSections(input.reportId).catch(err => {
+        generateAllSections(input.reportId, apiKey).catch(err => {
           console.error("[Report Generation Error]", err);
           updateReportStatus(input.reportId, "error");
         });
@@ -274,7 +304,7 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const report = await getReportById(input.reportId);
         if (!report || report.userId !== ctx.user.id) {
-          throw new Error("Report not found");
+          throw new TRPCError({ code: "NOT_FOUND", message: "Report not found" });
         }
         await updateSectionContent(input.sectionId, input.content, "completed");
         return { success: true };
@@ -286,7 +316,7 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const report = await getReportById(input.reportId);
         if (!report || report.userId !== ctx.user.id) {
-          throw new Error("Report not found");
+          throw new TRPCError({ code: "NOT_FOUND", message: "Report not found" });
         }
         const sections = await getReportSections(input.reportId);
         const issues = runQualityCheck(sections, report.reportType);
@@ -303,7 +333,7 @@ export const appRouter = router({
       .query(async ({ ctx, input }) => {
         const report = await getReportById(input.reportId);
         if (!report || report.userId !== ctx.user.id) {
-          throw new Error("Report not found");
+          throw new TRPCError({ code: "NOT_FOUND", message: "Report not found" });
         }
         const sections = await getReportSections(input.reportId);
         const orderMap = new Map(PROMPT_EXECUTION_ORDER.map((p, i) => [p as number, i]));
@@ -315,7 +345,6 @@ export const appRouter = router({
         markdown += `---\n\n`;
 
         if (input.mode === "brief") {
-          // Brief mode: executive summary + key tables + conclusions
           const execSummary = sections.find(s => s.promptNumber === 1);
           const priorityMatrix = sections.find(s => s.promptNumber === 4);
           const actionRoadmap = sections.find(s => s.promptNumber === 15);
@@ -330,8 +359,6 @@ export const appRouter = router({
             markdown += `## 行动路线图\n\n${actionRoadmap.content}\n\n`;
           }
         } else {
-          // Full mode: all sections in report order
-          // Reorder for report display: exec summary first, then chapters
           const displayOrder = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
           for (const promptNum of displayOrder) {
             const section = sections.find(s => s.promptNumber === promptNum);
@@ -350,8 +377,44 @@ export const appRouter = router({
   }),
 });
 
+/** Build Gemini messages for a section with context from prior sections */
+function buildGeminiMessages(
+  vars: ReportVariables,
+  section: { id: number; promptNumber: number; chapterLabel: string; title: string },
+  allSections: Array<{ id: number; promptNumber: number; chapterLabel: string; title: string; content: string | null; status: string }>
+): GeminiMessage[] {
+  const systemMsg = buildSystemMessage(vars);
+  const userPrompt = getPromptForSection(section.promptNumber, vars);
+
+  const orderMap = new Map(PROMPT_EXECUTION_ORDER.map((p, i) => [p as number, i]));
+  const completedSections = allSections
+    .filter(s => s.status === "completed" && s.id !== section.id && s.content)
+    .sort((a, b) => (orderMap.get(a.promptNumber) ?? 99) - (orderMap.get(b.promptNumber) ?? 99));
+
+  const messages: GeminiMessage[] = [
+    { role: "system", content: systemMsg },
+  ];
+
+  if (completedSections.length > 0) {
+    const contextSummary = completedSections
+      .map(s => `### ${s.chapterLabel} ${s.title}\n${(s.content || "").slice(0, 800)}...`)
+      .join("\n\n");
+    messages.push({
+      role: "user",
+      content: `以下是已完成的报告章节摘要，请在此基础上继续分析，保持数据和结论的一致性：\n\n${contextSummary}`,
+    });
+    messages.push({
+      role: "assistant",
+      content: "好的，我已经了解了之前章节的分析内容，将在此基础上保持一致性继续撰写。",
+    });
+  }
+
+  messages.push({ role: "user", content: userPrompt });
+  return messages;
+}
+
 /** Background function to generate all sections sequentially */
-async function generateAllSections(reportId: number) {
+async function generateAllSections(reportId: number, apiKey: string) {
   const report = await getReportById(reportId);
   if (!report) throw new Error("Report not found");
 
@@ -365,7 +428,6 @@ async function generateAllSections(reportId: number) {
   };
 
   const allSections = await getReportSections(reportId);
-  const orderMap = new Map(PROMPT_EXECUTION_ORDER.map((p, i) => [p as number, i]));
 
   for (let i = 0; i < PROMPT_EXECUTION_ORDER.length; i++) {
     const promptNum = PROMPT_EXECUTION_ORDER[i];
@@ -379,37 +441,8 @@ async function generateAllSections(reportId: number) {
     await updateSectionStatus(section.id, "generating");
 
     try {
-      const systemMsg = buildSystemMessage(vars);
-      const userPrompt = getPromptForSection(promptNum, vars);
-
-      // Build context from completed sections
-      const completedSections = allSections
-        .filter(s => s.status === "completed" && s.content)
-        .sort((a, b) => (orderMap.get(a.promptNumber) ?? 99) - (orderMap.get(b.promptNumber) ?? 99));
-
-      const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
-        { role: "system", content: systemMsg },
-      ];
-
-      if (completedSections.length > 0) {
-        const contextSummary = completedSections
-          .map(s => `### ${s.chapterLabel} ${s.title}\n${(s.content || "").slice(0, 800)}...`)
-          .join("\n\n");
-        messages.push({
-          role: "user",
-          content: `以下是已完成的报告章节摘要，请在此基础上继续分析，保持数据和结论的一致性：\n\n${contextSummary}`,
-        });
-        messages.push({
-          role: "assistant",
-          content: "好的，我已经了解了之前章节的分析内容，将在此基础上保持一致性继续撰写。",
-        });
-      }
-
-      messages.push({ role: "user", content: userPrompt });
-
-      const response = await invokeLLM({ messages });
-      const rawContent = response.choices?.[0]?.message?.content;
-      const content = typeof rawContent === "string" ? rawContent : (rawContent?.map((c: any) => c.text || "").join("") || "");
+      const messages = buildGeminiMessages(vars, section, allSections);
+      const content = await callGemini({ apiKey, messages, maxTokens: 8192 });
 
       await updateSectionContent(section.id, content, "completed");
       // Update in-memory reference for subsequent context

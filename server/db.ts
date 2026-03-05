@@ -89,6 +89,64 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
+// ==================== API Key Management ====================
+
+/** Simple XOR-based obfuscation for API keys (not cryptographic, but prevents plain-text storage) */
+const OBFUSCATION_KEY = ENV.cookieSecret || "b2b-report-default-key";
+
+function obfuscateApiKey(apiKey: string): string {
+  const encoded = Buffer.from(apiKey, "utf-8");
+  const key = Buffer.from(OBFUSCATION_KEY, "utf-8");
+  const result = Buffer.alloc(encoded.length);
+  for (let i = 0; i < encoded.length; i++) {
+    result[i] = encoded[i] ^ key[i % key.length];
+  }
+  return result.toString("base64");
+}
+
+function deobfuscateApiKey(obfuscated: string): string {
+  const encoded = Buffer.from(obfuscated, "base64");
+  const key = Buffer.from(OBFUSCATION_KEY, "utf-8");
+  const result = Buffer.alloc(encoded.length);
+  for (let i = 0; i < encoded.length; i++) {
+    result[i] = encoded[i] ^ key[i % key.length];
+  }
+  return result.toString("utf-8");
+}
+
+export async function saveUserApiKey(userId: number, apiKey: string): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const obfuscated = obfuscateApiKey(apiKey);
+  await db.update(users).set({ geminiApiKey: obfuscated }).where(eq(users.id, userId));
+}
+
+export async function getUserApiKey(userId: number): Promise<string | null> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.select({ geminiApiKey: users.geminiApiKey }).from(users).where(eq(users.id, userId)).limit(1);
+  if (result.length === 0 || !result[0].geminiApiKey) return null;
+
+  return deobfuscateApiKey(result[0].geminiApiKey);
+}
+
+export async function deleteUserApiKey(userId: number): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db.update(users).set({ geminiApiKey: null }).where(eq(users.id, userId));
+}
+
+export async function hasUserApiKey(userId: number): Promise<boolean> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.select({ geminiApiKey: users.geminiApiKey }).from(users).where(eq(users.id, userId)).limit(1);
+  return result.length > 0 && !!result[0].geminiApiKey;
+}
+
 // ==================== Report CRUD ====================
 
 export async function createReport(data: Omit<InsertReport, "id" | "createdAt" | "updatedAt">): Promise<number> {

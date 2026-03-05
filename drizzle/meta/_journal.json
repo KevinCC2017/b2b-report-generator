@@ -15,6 +15,13 @@
       "when": 1772695643218,
       "tag": "0001_right_tusk",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1772696858104,
+      "tag": "0002_cooing_diamondback",
+      "breakpoints": true
     }
   ]
 }

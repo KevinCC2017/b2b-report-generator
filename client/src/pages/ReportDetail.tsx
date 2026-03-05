@@ -1,20 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { trpc } from "@/lib/trpc";
 import { PROMPT_EXECUTION_ORDER, PROMPT_META } from "../../../shared/types";
 import {
@@ -30,39 +18,37 @@ import {
   Save,
   ClipboardCheck,
   Pencil,
-  ChevronDown,
-  ChevronRight,
+  Sparkles,
 } from "lucide-react";
-import { useState, useEffect, useCallback } from "react";
-import { useLocation } from "wouter";
+import { useState, useEffect } from "react";
+import { useLocation, useParams } from "wouter";
 import { toast } from "sonner";
 import { Streamdown } from "streamdown";
 
 const sectionStatusIcon: Record<string, React.ReactNode> = {
-  pending: <Circle className="h-4 w-4 text-muted-foreground" />,
-  generating: <Loader2 className="h-4 w-4 animate-spin text-primary" />,
-  completed: <CheckCircle2 className="h-4 w-4 text-green-600" />,
-  error: <XCircle className="h-4 w-4 text-destructive" />,
+  pending: <Circle className="h-4 w-4 text-muted-foreground/50" />,
+  generating: <Loader2 className="h-4 w-4 animate-spin status-generating" />,
+  completed: <CheckCircle2 className="h-4 w-4 status-success" />,
+  error: <XCircle className="h-4 w-4 status-error" />,
 };
 
-interface ReportDetailProps {
-  reportId: number;
-}
-
-export default function ReportDetail({ reportId }: ReportDetailProps) {
+export default function ReportDetail() {
+  const params = useParams<{ id: string }>();
+  const reportId = parseInt(params.id || "0", 10);
   const [, setLocation] = useLocation();
   const [activeSection, setActiveSection] = useState<number | null>(null);
   const [editingSection, setEditingSection] = useState<number | null>(null);
   const [editContent, setEditContent] = useState("");
-  const [showQualityDialog, setShowQualityDialog] = useState(false);
-  const [expandedSections, setExpandedSections] = useState<Set<number>>(new Set());
 
   const { data, isLoading, refetch } = trpc.report.get.useQuery(
     { reportId },
-    { refetchInterval: (query) => {
-      const report = query.state.data?.report;
-      return report?.status === "generating" ? 3000 : false;
-    }}
+    {
+      enabled: reportId > 0,
+      refetchInterval: (query) => {
+        const report = query.state.data?.report;
+        return report?.status === "generating" ? 3000 : false;
+      },
+    }
   );
 
   const generateAll = trpc.report.generateAll.useMutation({
@@ -97,13 +83,11 @@ export default function ReportDetail({ reportId }: ReportDetailProps) {
       } else {
         toast.warning(`发现 ${data.issues.length} 个问题`);
       }
-      setShowQualityDialog(true);
       refetch();
     },
     onError: (err) => toast.error(`检查失败：${err.message}`),
   });
 
-  // Auto-select first section
   useEffect(() => {
     if (data?.sections && activeSection === null) {
       const first = data.sections[0];
@@ -113,30 +97,16 @@ export default function ReportDetail({ reportId }: ReportDetailProps) {
 
   const report = data?.report;
   const sections = data?.sections || [];
-
-  const completedCount = sections.filter(s => s.status === "completed").length;
+  const completedCount = sections.filter((s) => s.status === "completed").length;
   const totalCount = sections.length;
   const progress = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
-
-  const currentSection = sections.find(s => s.id === activeSection);
+  const currentSection = sections.find((s) => s.id === activeSection);
   const qualityIssues = (report?.qualityCheckResults as any[]) || [];
-
-  const toggleSectionExpand = useCallback((sectionId: number) => {
-    setExpandedSections(prev => {
-      const next = new Set(prev);
-      if (next.has(sectionId)) {
-        next.delete(sectionId);
-      } else {
-        next.add(sectionId);
-      }
-      return next;
-    });
-  }, []);
 
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
       </div>
     );
   }
@@ -156,18 +126,19 @@ export default function ReportDetail({ reportId }: ReportDetailProps) {
   const reportTypeLabel = report.reportType === "domestic" ? "国内营销" : "出海营销";
 
   return (
-    <div className="max-w-7xl mx-auto">
+    <div className="max-w-7xl mx-auto space-y-6">
       {/* Header */}
-      <div className="flex items-start justify-between mb-6">
+      <div className="flex items-start justify-between">
         <div>
-          <Button variant="ghost" size="sm" onClick={() => setLocation("/reports")} className="mb-2 -ml-2">
+          <Button variant="ghost" size="sm" onClick={() => setLocation("/reports")} className="mb-2 -ml-3 text-muted-foreground hover:text-foreground">
             <ArrowLeft className="h-4 w-4 mr-1" />
             返回列表
           </Button>
-          <h1 className="text-xl font-bold tracking-tight">
-            {report.industryNameCn}行业{reportTypeLabel}报告
+          <h1 className="text-2xl font-bold tracking-tight">
+            <span className="gradient-text">{report.industryNameCn}</span>
+            <span className="text-foreground">行业{reportTypeLabel}报告</span>
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
+          <p className="text-sm text-muted-foreground mt-1.5">
             {report.targetRegion} · {report.companyName} · {report.industryNameEn}
             {report.hsCode ? ` · HS: ${report.hsCode}` : ""}
           </p>
@@ -179,6 +150,7 @@ export default function ReportDetail({ reportId }: ReportDetailProps) {
               size="sm"
               onClick={() => qualityCheck.mutate({ reportId })}
               disabled={qualityCheck.isPending || completedCount === 0}
+              className="border-border/50"
             >
               {qualityCheck.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <ClipboardCheck className="h-4 w-4 mr-1" />}
               质量检查
@@ -188,6 +160,7 @@ export default function ReportDetail({ reportId }: ReportDetailProps) {
             size="sm"
             onClick={() => generateAll.mutate({ reportId })}
             disabled={generateAll.isPending || report.status === "generating"}
+            className="btn-gradient border-0"
           >
             {report.status === "generating" ? (
               <>
@@ -210,30 +183,39 @@ export default function ReportDetail({ reportId }: ReportDetailProps) {
       </div>
 
       {/* Progress */}
-      <Card className="mb-6">
-        <CardContent className="py-4">
-          <div className="flex items-center justify-between mb-2">
+      <div className="glass-card rounded-xl p-4">
+        <div className="flex items-center justify-between mb-2.5">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-primary" />
             <span className="text-sm font-medium">
               生成进度：{completedCount} / {totalCount} 章节
             </span>
-            <span className="text-sm text-muted-foreground">{Math.round(progress)}%</span>
           </div>
-          <Progress value={progress} className="h-2" />
-          {report.status === "generating" && (
-            <p className="text-xs text-muted-foreground mt-2">
-              正在生成中，每个章节约需30-60秒，请耐心等待...
-            </p>
-          )}
-        </CardContent>
-      </Card>
+          <span className="text-sm font-mono text-primary">{Math.round(progress)}%</span>
+        </div>
+        <div className="h-2 bg-muted rounded-full overflow-hidden">
+          <div
+            className="h-full rounded-full transition-all duration-500 ease-out"
+            style={{
+              width: `${progress}%`,
+              background: "linear-gradient(90deg, oklch(0.62 0.14 65), oklch(0.55 0.15 50))",
+            }}
+          />
+        </div>
+        {report.status === "generating" && (
+          <p className="text-xs text-muted-foreground mt-2">
+            正在生成中，每个章节约需 30-60 秒，请耐心等待...
+          </p>
+        )}
+      </div>
 
       {/* Main content */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Section list */}
         <div className="lg:col-span-4">
-          <Card>
+          <Card className="glass-card border-border/30">
             <CardHeader className="py-3 px-4">
-              <CardTitle className="text-sm">章节目录</CardTitle>
+              <CardTitle className="text-sm text-muted-foreground font-medium">章节目录</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               <ScrollArea className="h-[calc(100vh-380px)]">
@@ -248,23 +230,23 @@ export default function ReportDetail({ reportId }: ReportDetailProps) {
                           setActiveSection(section.id);
                           setEditingSection(null);
                         }}
-                        className={`w-full text-left px-3 py-2.5 rounded-lg transition-colors flex items-start gap-2.5 ${
+                        className={`w-full text-left px-3 py-2.5 rounded-lg transition-all flex items-start gap-2.5 ${
                           isActive
-                            ? "bg-primary/10 text-primary"
-                            : "hover:bg-muted"
+                            ? "bg-primary/10 border border-primary/20"
+                            : "hover:bg-muted/50 border border-transparent"
                         }`}
                       >
                         <div className="mt-0.5 shrink-0">
                           {sectionStatusIcon[section.status]}
                         </div>
                         <div className="min-w-0">
-                          <div className="text-sm font-medium truncate">
+                          <div className={`text-sm font-medium truncate ${isActive ? "text-primary" : ""}`}>
                             {section.chapterLabel !== "初始化" && section.chapterLabel !== "执行摘要" && section.chapterLabel !== "附录"
                               ? `${section.chapterLabel} `
                               : ""}
                             {section.title}
                           </div>
-                          <div className="text-xs text-muted-foreground mt-0.5 truncate">
+                          <div className="text-xs text-muted-foreground/70 mt-0.5 truncate">
                             {meta?.description}
                           </div>
                         </div>
@@ -278,11 +260,11 @@ export default function ReportDetail({ reportId }: ReportDetailProps) {
         </div>
 
         {/* Content area */}
-        <div className="lg:col-span-8">
-          <Card>
+        <div className="lg:col-span-8 space-y-4">
+          <Card className="glass-card border-border/30">
             {currentSection ? (
               <>
-                <CardHeader className="py-3 px-4 flex-row items-center justify-between">
+                <CardHeader className="py-3 px-4 flex-row items-center justify-between border-b border-border/30">
                   <div>
                     <CardTitle className="text-base">
                       {currentSection.chapterLabel !== "初始化" && currentSection.chapterLabel !== "执行摘要" && currentSection.chapterLabel !== "附录"
@@ -300,6 +282,7 @@ export default function ReportDetail({ reportId }: ReportDetailProps) {
                           setEditingSection(currentSection.id);
                           setEditContent(currentSection.content || "");
                         }}
+                        className="text-muted-foreground hover:text-foreground"
                       >
                         <Pencil className="h-3.5 w-3.5 mr-1" />
                         编辑
@@ -307,7 +290,6 @@ export default function ReportDetail({ reportId }: ReportDetailProps) {
                     )}
                     {editingSection === currentSection.id && (
                       <Button
-                        variant="default"
                         size="sm"
                         onClick={() => {
                           updateSection.mutate({
@@ -317,6 +299,7 @@ export default function ReportDetail({ reportId }: ReportDetailProps) {
                           });
                         }}
                         disabled={updateSection.isPending}
+                        className="btn-gradient border-0"
                       >
                         {updateSection.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <Save className="h-3.5 w-3.5 mr-1" />}
                         保存
@@ -329,6 +312,7 @@ export default function ReportDetail({ reportId }: ReportDetailProps) {
                         generateSection.mutate({ reportId, sectionId: currentSection.id });
                       }}
                       disabled={generateSection.isPending || report.status === "generating"}
+                      className="text-muted-foreground hover:text-foreground"
                     >
                       {generateSection.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <RefreshCw className="h-3.5 w-3.5 mr-1" />}
                       重新生成
@@ -337,40 +321,51 @@ export default function ReportDetail({ reportId }: ReportDetailProps) {
                 </CardHeader>
                 <CardContent className="p-4">
                   {currentSection.status === "pending" && (
-                    <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-                      <Circle className="h-8 w-8 mb-3" />
-                      <p>等待生成</p>
+                    <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
+                      <div className="h-16 w-16 rounded-2xl bg-muted/50 flex items-center justify-center mb-4">
+                        <Circle className="h-8 w-8 text-muted-foreground/40" />
+                      </div>
+                      <p className="text-sm mb-1">等待生成</p>
+                      <p className="text-xs text-muted-foreground/60 mb-4">点击下方按钮单独生成此章节</p>
                       <Button
                         variant="outline"
                         size="sm"
-                        className="mt-3"
                         onClick={() => generateSection.mutate({ reportId, sectionId: currentSection.id })}
                         disabled={generateSection.isPending}
+                        className="border-border/50"
                       >
+                        <Sparkles className="h-3.5 w-3.5 mr-1" />
                         单独生成此章节
                       </Button>
                     </div>
                   )}
                   {currentSection.status === "generating" && (
-                    <div className="flex flex-col items-center justify-center py-12">
-                      <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" />
-                      <p className="text-muted-foreground">正在生成中...</p>
+                    <div className="flex flex-col items-center justify-center py-16">
+                      <div className="h-16 w-16 rounded-2xl flex items-center justify-center mb-4 glow-sm"
+                        style={{ background: "linear-gradient(135deg, oklch(0.62 0.14 65 / 20%), oklch(0.55 0.15 50 / 20%))" }}>
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                      </div>
+                      <p className="text-sm text-foreground mb-1">AI 正在撰写中...</p>
+                      <p className="text-xs text-muted-foreground/60">预计需要 30-60 秒</p>
                     </div>
                   )}
                   {currentSection.status === "error" && (
-                    <div className="flex flex-col items-center justify-center py-12 text-destructive">
-                      <XCircle className="h-8 w-8 mb-3" />
-                      <p>生成失败</p>
+                    <div className="flex flex-col items-center justify-center py-16">
+                      <div className="h-16 w-16 rounded-2xl bg-destructive/10 flex items-center justify-center mb-4">
+                        <XCircle className="h-8 w-8 text-destructive" />
+                      </div>
+                      <p className="text-sm text-destructive mb-1">生成失败</p>
                       {currentSection.errorMessage && (
-                        <p className="text-sm text-muted-foreground mt-1">{currentSection.errorMessage}</p>
+                        <p className="text-xs text-muted-foreground max-w-md text-center mb-4">{currentSection.errorMessage}</p>
                       )}
                       <Button
                         variant="outline"
                         size="sm"
-                        className="mt-3"
                         onClick={() => generateSection.mutate({ reportId, sectionId: currentSection.id })}
                         disabled={generateSection.isPending}
+                        className="border-border/50"
                       >
+                        <RefreshCw className="h-3.5 w-3.5 mr-1" />
                         重试
                       </Button>
                     </div>
@@ -381,11 +376,11 @@ export default function ReportDetail({ reportId }: ReportDetailProps) {
                         <Textarea
                           value={editContent}
                           onChange={(e) => setEditContent(e.target.value)}
-                          className="min-h-[400px] font-mono text-sm"
+                          className="min-h-[400px] font-mono text-sm bg-muted/30 border-border/30"
                         />
                       ) : (
                         <ScrollArea className="h-[calc(100vh-420px)]">
-                          <div className="prose prose-sm max-w-none">
+                          <div className="prose prose-sm prose-invert max-w-none prose-headings:text-foreground prose-p:text-foreground/85 prose-strong:text-foreground prose-a:text-primary">
                             <Streamdown>{currentSection.content || ""}</Streamdown>
                           </div>
                         </ScrollArea>
@@ -403,9 +398,9 @@ export default function ReportDetail({ reportId }: ReportDetailProps) {
 
           {/* Export section */}
           {completedCount > 0 && (
-            <Card className="mt-4">
+            <Card className="glass-card border-border/30">
               <CardHeader className="py-3 px-4">
-                <CardTitle className="text-sm">导出报告</CardTitle>
+                <CardTitle className="text-sm text-muted-foreground font-medium">导出报告</CardTitle>
               </CardHeader>
               <CardContent className="py-3 px-4">
                 <div className="flex gap-2">
@@ -418,10 +413,10 @@ export default function ReportDetail({ reportId }: ReportDetailProps) {
 
           {/* Quality check results */}
           {qualityIssues.length > 0 && (
-            <Card className="mt-4">
+            <Card className="glass-card border-border/30">
               <CardHeader className="py-3 px-4">
                 <CardTitle className="text-sm flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 text-amber-500" />
+                  <AlertTriangle className="h-4 w-4 status-warning" />
                   质量检查结果（{qualityIssues.length} 个问题）
                 </CardTitle>
               </CardHeader>
@@ -430,18 +425,18 @@ export default function ReportDetail({ reportId }: ReportDetailProps) {
                   {qualityIssues.map((issue: any, idx: number) => (
                     <div
                       key={idx}
-                      className={`flex items-start gap-2 p-2 rounded text-sm ${
-                        issue.severity === "error" ? "bg-destructive/10" : "bg-amber-50"
+                      className={`flex items-start gap-2 p-3 rounded-lg text-sm ${
+                        issue.severity === "error" ? "bg-destructive/10 border border-destructive/20" : "bg-amber-500/10 border border-amber-500/20"
                       }`}
                     >
                       {issue.severity === "error" ? (
                         <XCircle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
                       ) : (
-                        <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+                        <AlertTriangle className="h-4 w-4 status-warning shrink-0 mt-0.5" />
                       )}
                       <div>
-                        <span className="font-medium">[{issue.section}]</span>{" "}
-                        {issue.description}
+                        <span className="font-medium text-foreground">[{issue.section}]</span>{" "}
+                        <span className="text-foreground/80">{issue.description}</span>
                       </div>
                     </div>
                   ))}
@@ -476,7 +471,7 @@ function ExportButton({ reportId, mode, label }: { reportId: number; mode: "full
   };
 
   return (
-    <Button variant="outline" size="sm" onClick={handleExport} disabled={isLoading}>
+    <Button variant="outline" size="sm" onClick={handleExport} disabled={isLoading} className="border-border/50">
       {isLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <Download className="h-3.5 w-3.5 mr-1" />}
       {label}
     </Button>

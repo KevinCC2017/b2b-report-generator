@@ -4,6 +4,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -21,7 +22,7 @@ import {
 } from "@/components/ui/sidebar";
 import { getLoginUrl } from "@/const";
 import { useIsMobile } from "@/hooks/useMobile";
-import { FilePlus, History, LogOut, PanelLeft, FileText } from "lucide-react";
+import { FilePlus, History, LogOut, PanelLeft, Settings, Sparkles, Key } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { DashboardLayoutSkeleton } from './DashboardLayoutSkeleton';
@@ -30,6 +31,10 @@ import { Button } from "./ui/button";
 const menuItems = [
   { icon: FilePlus, label: "新建报告", path: "/" },
   { icon: History, label: "历史报告", path: "/reports" },
+];
+
+const bottomMenuItems = [
+  { icon: Settings, label: "设置", path: "/settings" },
 ];
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";
@@ -58,17 +63,26 @@ export default function DashboardLayout({
 
   if (!user) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-blue-50 to-slate-100">
-        <div className="flex flex-col items-center gap-8 p-8 max-w-md w-full">
-          <div className="flex flex-col items-center gap-4">
-            <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center">
-              <FileText className="h-8 w-8 text-primary" />
+      <div className="flex items-center justify-center min-h-screen bg-background">
+        {/* Background gradient orbs - warm gold */}
+        <div className="fixed inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute -top-40 -right-40 w-[500px] h-[500px] rounded-full opacity-[0.08]"
+            style={{ background: "radial-gradient(circle, oklch(0.68 0.14 70), transparent 70%)" }} />
+          <div className="absolute -bottom-40 -left-40 w-[500px] h-[500px] rounded-full opacity-[0.06]"
+            style={{ background: "radial-gradient(circle, oklch(0.62 0.14 50), transparent 70%)" }} />
+        </div>
+
+        <div className="flex flex-col items-center gap-8 p-8 max-w-md w-full relative z-10">
+          <div className="flex flex-col items-center gap-5">
+            <div className="h-20 w-20 rounded-2xl flex items-center justify-center glow-md"
+              style={{ background: "linear-gradient(135deg, oklch(0.62 0.14 65), oklch(0.55 0.15 50))" }}>
+              <Sparkles className="h-10 w-10 text-white" />
             </div>
-            <h1 className="text-2xl font-semibold tracking-tight text-center">
+            <h1 className="text-3xl font-bold tracking-tight text-center text-foreground">
               B2B 行业报告生成器
             </h1>
-            <p className="text-sm text-muted-foreground text-center max-w-sm">
-              智能生成垂直行业线上营销机会洞察报告，助力销售团队高效拓客
+            <p className="text-sm text-muted-foreground text-center max-w-sm leading-relaxed">
+              AI 驱动的垂直行业线上营销机会洞察报告，助力销售团队用数据说服客户
             </p>
           </div>
           <Button
@@ -76,10 +90,14 @@ export default function DashboardLayout({
               window.location.href = getLoginUrl();
             }}
             size="lg"
-            className="w-full shadow-lg hover:shadow-xl transition-all"
+            className="w-full btn-gradient text-base font-medium h-12 rounded-xl border-0"
           >
-            登录使用
+            <Key className="h-4 w-4 mr-2" />
+            登录开始使用
           </Button>
+          <p className="text-xs text-muted-foreground/60 text-center">
+            BYOK 模式 — 使用你自己的 Gemini API Key
+          </p>
         </div>
       </div>
     );
@@ -115,7 +133,7 @@ function DashboardLayoutContent({
   const isCollapsed = state === "collapsed";
   const [isResizing, setIsResizing] = useState(false);
   const sidebarRef = useRef<HTMLDivElement>(null);
-  const activeMenuItem = menuItems.find(item => item.path === location);
+  const activeMenuItem = [...menuItems, ...bottomMenuItems].find(item => item.path === location);
   const isMobile = useIsMobile();
 
   useEffect(() => {
@@ -159,7 +177,7 @@ function DashboardLayoutContent({
       <div className="relative" ref={sidebarRef}>
         <Sidebar
           collapsible="icon"
-          className="border-r-0"
+          className="border-r border-border/50"
           disableTransition={isResizing}
         >
           <SidebarHeader className="h-16 justify-center">
@@ -173,7 +191,8 @@ function DashboardLayoutContent({
               </button>
               {!isCollapsed ? (
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-semibold tracking-tight truncate text-sm">
+                  <Sparkles className="h-4 w-4 text-primary shrink-0" />
+                  <span className="font-semibold tracking-tight truncate text-sm gradient-text">
                     报告生成器
                   </span>
                 </div>
@@ -181,8 +200,8 @@ function DashboardLayoutContent({
             </div>
           </SidebarHeader>
 
-          <SidebarContent className="gap-0">
-            <SidebarMenu className="px-2 py-1">
+          <SidebarContent className="gap-0 flex flex-col">
+            <SidebarMenu className="px-2 py-1 flex-1">
               {menuItems.map(item => {
                 const isActive = location === item.path;
                 return (
@@ -191,12 +210,34 @@ function DashboardLayoutContent({
                       isActive={isActive}
                       onClick={() => setLocation(item.path)}
                       tooltip={item.label}
-                      className={`h-10 transition-all font-normal`}
+                      className={`h-10 transition-all font-normal ${isActive ? "bg-primary/10" : ""}`}
                     >
                       <item.icon
-                        className={`h-4 w-4 ${isActive ? "text-primary" : ""}`}
+                        className={`h-4 w-4 ${isActive ? "text-primary" : "text-muted-foreground"}`}
                       />
-                      <span>{item.label}</span>
+                      <span className={isActive ? "text-primary font-medium" : ""}>{item.label}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
+            </SidebarMenu>
+
+            {/* Bottom menu items */}
+            <SidebarMenu className="px-2 py-1">
+              {bottomMenuItems.map(item => {
+                const isActive = location === item.path;
+                return (
+                  <SidebarMenuItem key={item.path}>
+                    <SidebarMenuButton
+                      isActive={isActive}
+                      onClick={() => setLocation(item.path)}
+                      tooltip={item.label}
+                      className={`h-10 transition-all font-normal ${isActive ? "bg-primary/10" : ""}`}
+                    >
+                      <item.icon
+                        className={`h-4 w-4 ${isActive ? "text-primary" : "text-muted-foreground"}`}
+                      />
+                      <span className={isActive ? "text-primary font-medium" : ""}>{item.label}</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 );
@@ -208,8 +249,9 @@ function DashboardLayoutContent({
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="flex items-center gap-3 rounded-lg px-1 py-1 hover:bg-accent/50 transition-colors w-full text-left group-data-[collapsible=icon]:justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  <Avatar className="h-9 w-9 border shrink-0">
-                    <AvatarFallback className="text-xs font-medium">
+                  <Avatar className="h-9 w-9 shrink-0 border-0"
+                    style={{ background: "linear-gradient(135deg, oklch(0.62 0.14 65), oklch(0.55 0.15 50))" }}>
+                    <AvatarFallback className="text-xs font-medium text-white bg-transparent">
                       {user?.name?.charAt(0).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
@@ -224,6 +266,14 @@ function DashboardLayoutContent({
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem
+                  onClick={() => setLocation("/settings")}
+                  className="cursor-pointer"
+                >
+                  <Settings className="mr-2 h-4 w-4" />
+                  <span>设置</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onClick={logout}
                   className="cursor-pointer text-destructive focus:text-destructive"
@@ -247,12 +297,12 @@ function DashboardLayoutContent({
 
       <SidebarInset>
         {isMobile && (
-          <div className="flex border-b h-14 items-center justify-between bg-background/95 px-2 backdrop-blur supports-[backdrop-filter]:backdrop-blur sticky top-0 z-40">
+          <div className="flex border-b border-border/50 h-14 items-center justify-between bg-background/95 px-2 backdrop-blur supports-[backdrop-filter]:backdrop-blur sticky top-0 z-40">
             <div className="flex items-center gap-2">
               <SidebarTrigger className="h-9 w-9 rounded-lg bg-background" />
               <div className="flex items-center gap-3">
                 <div className="flex flex-col gap-1">
-                  <span className="tracking-tight text-foreground">
+                  <span className="tracking-tight text-foreground font-medium">
                     {activeMenuItem?.label ?? "报告生成器"}
                   </span>
                 </div>

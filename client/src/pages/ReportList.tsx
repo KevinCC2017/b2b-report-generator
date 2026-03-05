@@ -1,6 +1,5 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { trpc } from "@/lib/trpc";
 import {
   AlertDialog,
@@ -13,15 +12,15 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Copy, FileText, Loader2, Plus, Trash2 } from "lucide-react";
+import { Copy, FileText, Loader2, Plus, Trash2, Globe, MapPin, CheckCircle2, AlertCircle, Sparkles } from "lucide-react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
 
-const statusMap: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
-  draft: { label: "草稿", variant: "secondary" },
-  generating: { label: "生成中", variant: "default" },
-  completed: { label: "已完成", variant: "outline" },
-  error: { label: "有错误", variant: "destructive" },
+const statusConfig: Record<string, { label: string; icon: React.ReactNode; className: string }> = {
+  draft: { label: "草稿", icon: <FileText className="h-3 w-3" />, className: "bg-muted/50 text-muted-foreground border-border/30" },
+  generating: { label: "生成中", icon: <Loader2 className="h-3 w-3 animate-spin" />, className: "bg-primary/10 text-primary border-primary/20" },
+  completed: { label: "已完成", icon: <CheckCircle2 className="h-3 w-3" />, className: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" },
+  error: { label: "有错误", icon: <AlertCircle className="h-3 w-3" />, className: "bg-destructive/10 text-destructive border-destructive/20" },
 };
 
 export default function ReportList() {
@@ -40,20 +39,23 @@ export default function ReportList() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
       </div>
     );
   }
 
   if (!reports || reports.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 gap-4">
-        <div className="h-16 w-16 rounded-2xl bg-muted flex items-center justify-center">
-          <FileText className="h-8 w-8 text-muted-foreground" />
+      <div className="flex flex-col items-center justify-center py-20 gap-5">
+        <div className="h-20 w-20 rounded-2xl flex items-center justify-center"
+          style={{ background: "linear-gradient(135deg, oklch(0.62 0.14 65 / 15%), oklch(0.55 0.15 50 / 15%))" }}>
+          <FileText className="h-10 w-10 text-primary/60" />
         </div>
-        <h2 className="text-lg font-medium">暂无报告</h2>
-        <p className="text-muted-foreground text-sm">创建你的第一份行业报告</p>
-        <Button onClick={() => setLocation("/")}>
+        <div className="text-center">
+          <h2 className="text-lg font-semibold">暂无报告</h2>
+          <p className="text-muted-foreground text-sm mt-1">创建你的第一份行业报告</p>
+        </div>
+        <Button onClick={() => setLocation("/")} className="btn-gradient border-0">
           <Plus className="h-4 w-4 mr-2" />
           新建报告
         </Button>
@@ -62,13 +64,15 @@ export default function ReportList() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
+    <div className="max-w-4xl mx-auto space-y-6">
+      <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">历史报告</h1>
-          <p className="text-muted-foreground mt-1">共 {reports.length} 份报告</p>
+          <h1 className="text-2xl font-bold tracking-tight">
+            <span className="gradient-text">历史报告</span>
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">共 {reports.length} 份报告</p>
         </div>
-        <Button onClick={() => setLocation("/")}>
+        <Button onClick={() => setLocation("/")} className="btn-gradient border-0">
           <Plus className="h-4 w-4 mr-2" />
           新建报告
         </Button>
@@ -76,40 +80,47 @@ export default function ReportList() {
 
       <div className="space-y-3">
         {reports.map((report) => {
-          const status = statusMap[report.status] || statusMap.draft;
+          const status = statusConfig[report.status] || statusConfig.draft;
           return (
             <Card
               key={report.id}
-              className="hover:shadow-md transition-shadow cursor-pointer"
+              className="glass-card border-border/30 hover:border-primary/30 transition-all cursor-pointer group"
               onClick={() => setLocation(`/report/${report.id}`)}
             >
               <CardContent className="flex items-center justify-between py-4">
                 <div className="flex items-center gap-4 min-w-0">
-                  <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                    <FileText className="h-5 w-5 text-primary" />
+                  <div className="h-11 w-11 rounded-xl flex items-center justify-center shrink-0 transition-all group-hover:glow-sm"
+                    style={{ background: "linear-gradient(135deg, oklch(0.62 0.14 65 / 15%), oklch(0.55 0.15 50 / 15%))" }}>
+                    {report.reportType === "overseas" ? (
+                      <Globe className="h-5 w-5 text-primary" />
+                    ) : (
+                      <MapPin className="h-5 w-5 text-primary" />
+                    )}
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-medium truncate">
+                    <div className="flex items-center gap-2.5">
+                      <h3 className="font-semibold truncate group-hover:text-primary transition-colors">
                         {report.industryNameCn}
                       </h3>
-                      <Badge variant={status.variant} className="shrink-0">
+                      <span className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border ${status.className}`}>
+                        {status.icon}
                         {status.label}
-                      </Badge>
-                      <Badge variant="outline" className="shrink-0">
+                      </span>
+                      <span className="text-xs px-2 py-0.5 rounded-full border border-border/30 text-muted-foreground bg-muted/30">
                         {report.reportType === "domestic" ? "国内" : "出海"}
-                      </Badge>
+                      </span>
                     </div>
-                    <p className="text-sm text-muted-foreground truncate mt-0.5">
+                    <p className="text-xs text-muted-foreground truncate mt-1">
                       {report.targetRegion} · {report.companyName} · {new Date(report.createdAt).toLocaleDateString("zh-CN")}
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
                   <Button
                     variant="ghost"
                     size="icon"
                     title="复制变量创建新报告"
+                    className="h-8 w-8 text-muted-foreground hover:text-primary"
                     onClick={() => {
                       const params = new URLSearchParams({
                         cn: report.industryNameCn,
@@ -123,15 +134,15 @@ export default function ReportList() {
                       toast.info("已复制报告变量，请修改后创建");
                     }}
                   >
-                    <Copy className="h-4 w-4" />
+                    <Copy className="h-3.5 w-3.5" />
                   </Button>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
-                      <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive">
-                        <Trash2 className="h-4 w-4" />
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive">
+                        <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </AlertDialogTrigger>
-                    <AlertDialogContent>
+                    <AlertDialogContent className="glass-card border-border/30">
                       <AlertDialogHeader>
                         <AlertDialogTitle>确认删除</AlertDialogTitle>
                         <AlertDialogDescription>
@@ -139,7 +150,7 @@ export default function ReportList() {
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
-                        <AlertDialogCancel>取消</AlertDialogCancel>
+                        <AlertDialogCancel className="border-border/30">取消</AlertDialogCancel>
                         <AlertDialogAction
                           onClick={() => deleteReport.mutate({ reportId: report.id })}
                           className="bg-destructive text-destructive-foreground hover:bg-destructive/90"

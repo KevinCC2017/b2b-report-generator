@@ -17,3 +17,16 @@
 - [x] Frontend: Duplicate report variables for quick creation
 - [x] Design: Clean professional dashboard layout
 - [x] Tests: Backend API tests (18 tests passing)
+- [x] UI redesign: Professional dark theme with blue-purple gradient
+- [x] UI redesign: Glass card effects and gradient buttons
+- [x] UI redesign: Inter + JetBrains Mono typography
+- [x] UI redesign: Improved spacing, shadows, and visual hierarchy
+- [x] UI redesign: Better form layout and card designs
+- [x] UI redesign: Enhanced report detail page visual quality
+- [x] UI redesign: Polished sidebar with gradient text and icons
+- [x] Backend: User API key storage (encrypted in DB)
+- [x] Backend: Gemini API integration (BYOK only, no system fallback)
+- [x] Backend: API key validation and test endpoint
+- [x] Frontend: API Key settings page with save/test/remove
+- [x] UI: Redesign color scheme based on ceaimi.com reference (warm dark theme, gold/amber accents)
+- [x] UI: Update all pages to match new ceaimi-inspired color scheme
