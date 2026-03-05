@@ -660,6 +660,29 @@ function LandingPage() {
 /** Authenticated new report page */
 function AuthenticatedHome() {
   const [, setLocation] = useLocation();
+  const search = useSearch();
+  const claimReferral = trpc.referral.claimReferral.useMutation({
+    onSuccess: (data) => {
+      if (data.success) {
+        toast.success("🎉 " + data.message, { duration: 5000 });
+      }
+    },
+  });
+
+  // Auto-claim referral code from URL on first load
+  useEffect(() => {
+    const params = new URLSearchParams(search);
+    const refCode = params.get("ref");
+    if (refCode) {
+      // Store in sessionStorage to avoid re-claiming on navigation
+      const claimedKey = `ref_claimed_${refCode}`;
+      if (!sessionStorage.getItem(claimedKey)) {
+        sessionStorage.setItem(claimedKey, "1");
+        claimReferral.mutate({ referralCode: refCode });
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const createReport = trpc.report.create.useMutation({
     onSuccess: (data) => {

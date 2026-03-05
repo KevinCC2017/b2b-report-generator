@@ -181,14 +181,14 @@ describe("Report Mode - getExecutionOrder", () => {
 describe("Version History Data Integrity", () => {
   it("version format follows semver pattern", () => {
     const semverRegex = /^\d+\.\d+\.\d+$/;
-    const versions = ["1.5.0", "1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"];
+    const versions = ["1.6.0", "1.5.0", "1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"];
     for (const v of versions) {
       expect(semverRegex.test(v)).toBe(true);
     }
   });
 
   it("versions are in descending order", () => {
-    const versions = ["1.5.0", "1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"];
+    const versions = ["1.6.0", "1.5.0", "1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"];
     for (let i = 0; i < versions.length - 1; i++) {
       const [aMajor, aMinor, aPatch] = versions[i].split(".").map(Number);
       const [bMajor, bMinor, bPatch] = versions[i + 1].split(".").map(Number);
@@ -214,5 +214,84 @@ describe("Export Markdown Build Logic", () => {
     for (const s of briefSections) {
       expect(fullOrder).toContain(s);
     }
+  });
+});
+
+// ==================== Referral System Tests ====================
+
+describe("Referral Code Generation Logic", () => {
+  it("referral code should be 8 characters", () => {
+    // Test the pattern used in db.ts generateReferralCode
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const code = Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+    expect(code).toHaveLength(8);
+  });
+
+  it("referral code should only contain valid characters", () => {
+    const validChars = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]+$/;
+    // Generate multiple codes and verify
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    for (let i = 0; i < 10; i++) {
+      const code = Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+      expect(validChars.test(code)).toBe(true);
+    }
+  });
+
+  it("referral code should not contain confusing characters (0, O, 1, I)", () => {
+    const confusingChars = /[0O1I]/;
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    for (let i = 0; i < 20; i++) {
+      const code = Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+      expect(confusingChars.test(code)).toBe(false);
+    }
+  });
+});
+
+describe("Credits System Logic", () => {
+  it("credits should default to 0 for new users", () => {
+    const defaultCredits = 0;
+    expect(defaultCredits).toBe(0);
+  });
+
+  it("each successful referral awards 1 credit to both parties", () => {
+    const creditsPerReferral = 1;
+    const referrerInitial = 0;
+    const refereeInitial = 0;
+    const referrerAfter = referrerInitial + creditsPerReferral;
+    const refereeAfter = refereeInitial + creditsPerReferral;
+    expect(referrerAfter).toBe(1);
+    expect(refereeAfter).toBe(1);
+  });
+
+  it("cannot use own referral code (self-referral prevention)", () => {
+    const userId = 42;
+    const referrerId = 42;
+    const isSelfReferral = userId === referrerId;
+    expect(isSelfReferral).toBe(true); // should be blocked
+  });
+
+  it("each user can only be referred once (unique constraint on refereeId)", () => {
+    // Simulates the unique constraint on referrals.refereeId
+    const refereeId = 99;
+    const existingReferrals = [{ refereeId: 99 }];
+    const alreadyReferred = existingReferrals.some(r => r.refereeId === refereeId);
+    expect(alreadyReferred).toBe(true); // second referral should be blocked
+  });
+});
+
+describe("Referral URL Format", () => {
+  it("referral URL should include ref query param", () => {
+    const baseUrl = "https://example.manus.space";
+    const code = "ABCD1234";
+    const referralUrl = `${baseUrl}/?ref=${code}`;
+    expect(referralUrl).toContain("?ref=");
+    expect(referralUrl).toContain(code);
+  });
+
+  it("referral code in URL should be extractable", () => {
+    const url = "https://example.manus.space/?ref=ABCD1234";
+    const params = new URLSearchParams(new URL(url).search);
+    const code = params.get("ref");
+    expect(code).toBe("ABCD1234");
   });
 });

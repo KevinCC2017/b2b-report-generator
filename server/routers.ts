@@ -25,6 +25,13 @@ import {
   updateGuestSectionContent,
   updateGuestSectionStatus,
   updateGuestReportQualityCheck,
+  getOrCreateReferralCode,
+  getUserByReferralCode,
+  getUserCredits,
+  addUserCredits,
+  deductUserCredit,
+  processReferral,
+  getReferralHistory,
 } from "./db";
 import { callGemini, validateGeminiKey, type GeminiMessage } from "./gemini";
 import { invokeLLM, type Message as LLMMessage } from "./_core/llm";
@@ -679,9 +686,45 @@ export const appRouter = router({
         return { ...report, sections };
       }),
   }),
-});
 
-/** Build Gemini messages for a section with context from prior sections */
+  /** Referral & Credits system */
+  referral: router({
+    /** Get current user's referral code and credits balance */
+    getMyInfo: protectedProcedure.query(async ({ ctx }) => {
+      const code = await getOrCreateReferralCode(ctx.user.id);
+      const credits = await getUserCredits(ctx.user.id);
+      const history = await getReferralHistory(ctx.user.id);
+      return { referralCode: code, credits, history };
+    }),
+
+    /** Get referral code info (public - for landing page preview) */
+    getCodeInfo: publicProcedure
+      .input(z.object({ code: z.string() }))
+      .query(async ({ input }) => {
+        const user = await getUserByReferralCode(input.code.toUpperCase());
+        if (!user) return null;
+        return { referrerName: user.name || "一位用户" };
+      }),
+
+    /** Claim a referral reward after registration */
+    claimReferral: protectedProcedure
+      .input(z.object({ referralCode: z.string() }))
+      .mutation(async ({ ctx, input }) => {
+        const referrer = await getUserByReferralCode(input.referralCode.toUpperCase());
+        if (!referrer) return { success: false, message: "邀请码无效" };
+        if (referrer.id === ctx.user.id) return { success: false, message: "不能使用自己的邀请码" };
+        const success = await processReferral(referrer.id, ctx.user.id);
+        if (!success) return { success: false, message: "邀请码已使用或已被邀请过" };
+        return { success: true, message: "邀请奖励已发放！双方各获得 1 次免费生成机会" };
+      }),
+
+    /** Get credits balance only */
+    getCredits: protectedProcedure.query(async ({ ctx }) => {
+      return { credits: await getUserCredits(ctx.user.id) };
+    }),
+  }),
+});
+/** Build Gemini messagess for a section with context from prior sections */
 function buildGeminiMessages(
   vars: ReportVariables,
   section: { id: number; promptNumber: number; chapterLabel: string; title: string },

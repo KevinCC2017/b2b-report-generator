@@ -22,7 +22,8 @@ import {
 } from "@/components/ui/sidebar";
 import { getLoginUrl } from "@/const";
 import { useIsMobile } from "@/hooks/useMobile";
-import { FilePlus, History, LogOut, PanelLeft, Settings, Sparkles, Key, Tag } from "lucide-react";
+import { FilePlus, History, LogOut, PanelLeft, Settings, Sparkles, Key, Tag, Gift, Zap } from "lucide-react";
+import { trpc } from "@/lib/trpc";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { DashboardLayoutSkeleton } from './DashboardLayoutSkeleton';
@@ -32,6 +33,7 @@ import VersionHistory from "./VersionHistory";
 const menuItems = [
   { icon: FilePlus, label: "新建报告", path: "/" },
   { icon: History, label: "历史报告", path: "/reports" },
+  { icon: Gift, label: "推荐好友", path: "/referral" },
 ];
 
 const bottomMenuItems = [
@@ -92,6 +94,10 @@ function DashboardLayoutContent({
   setSidebarWidth,
 }: DashboardLayoutContentProps) {
   const { user, logout } = useAuth();
+  const { data: creditsData } = trpc.referral.getCredits.useQuery(undefined, {
+    enabled: !!user,
+    staleTime: 30_000,
+  });
   const [location, setLocation] = useLocation();
   const { state, toggleSidebar } = useSidebar();
   const isCollapsed = state === "collapsed";
@@ -210,6 +216,15 @@ function DashboardLayoutContent({
           </SidebarContent>
 
           <SidebarFooter className="p-3">
+            {/* Credits display */}
+            {creditsData && creditsData.credits > 0 && (
+              <div className="px-2 pb-2 group-data-[collapsible=icon]:hidden">
+                <div className="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/20 rounded-md px-2 py-1.5">
+                  <Zap className="w-3 h-3 text-amber-400 shrink-0" />
+                  <span className="text-xs text-amber-400 font-medium">{creditsData.credits} 次免费额度</span>
+                </div>
+              </div>
+            )}
             {/* Developer credit */}
             <div className="px-2 pb-2 group-data-[collapsible=icon]:hidden">
               <p className="text-[10px] text-muted-foreground/40 text-center">

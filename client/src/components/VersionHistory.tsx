@@ -16,6 +16,18 @@ interface VersionEntry {
 
 const VERSION_HISTORY: VersionEntry[] = [
   {
+    version: "1.6.0",
+    date: "2026-03-05",
+    title: "推荐好友 & Credits 额度系统",
+    type: "feature",
+    items: [
+      "推荐好友功能：生成专属邀请链接，双方各获 1 次免费额度",
+      "Credits 额度系统：侧边栏实时显示剩余免费次数",
+      "邀请记录页：查看所有邀请历史和奖励状态",
+      "首页自动处理邀请码，注册后立即发放奖励",
+    ],
+  },
+  {
     version: "1.5.0",
     date: "2026-03-05",
     title: "Showcase 样本展示 & PPT Waitlist",

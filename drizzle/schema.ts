@@ -9,6 +9,10 @@ export const users = mysqlTable("users", {
   role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
   /** User's own Gemini API Key (encrypted) */
   geminiApiKey: text("geminiApiKey"),
+  /** Free generation credits earned via referrals */
+  credits: int("credits").default(0).notNull(),
+  /** Unique referral code for this user */
+  referralCode: varchar("referralCode", { length: 16 }).unique(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
@@ -159,3 +163,20 @@ export const showcaseReportSections = mysqlTable("showcaseReportSections", {
 
 export type ShowcaseReportSection = typeof showcaseReportSections.$inferSelect;
 export type InsertShowcaseReportSection = typeof showcaseReportSections.$inferInsert;
+
+/** Referral tracking - records who invited whom */
+export const referrals = mysqlTable("referrals", {
+  id: int("id").autoincrement().primaryKey(),
+  /** The user who shared the referral link */
+  referrerId: int("referrerId").notNull(),
+  /** The new user who registered via the referral link */
+  refereeId: int("refereeId").notNull().unique(),
+  /** Whether the referrer has received their credit reward */
+  referrerRewarded: boolean("referrerRewarded").default(false).notNull(),
+  /** Whether the referee has received their credit reward */
+  refereeRewarded: boolean("refereeRewarded").default(false).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Referral = typeof referrals.$inferSelect;
+export type InsertReferral = typeof referrals.$inferInsert;

@@ -11,6 +11,7 @@ import Settings from "./pages/Settings";
 import GuestReportDetail from "./pages/GuestReportDetail";
 import Showcase from "./pages/Showcase";
 import ShowcaseDetail from "./pages/ShowcaseDetail";
+import Referral from "./pages/Referral";
 import DashboardLayout from "./components/DashboardLayout";
 
 function Router() {
@@ -31,6 +32,7 @@ function Router() {
             <Route path={"/reports"} component={ReportList} />
             <Route path={"/report/:id"} component={ReportDetail} />
             <Route path={"/settings"} component={Settings} />
+            <Route path={"/referral"} component={Referral} />
             <Route path={"/404"} component={NotFound} />
             <Route component={NotFound} />
           </Switch>

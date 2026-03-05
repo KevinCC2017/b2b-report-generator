@@ -1,6 +1,6 @@
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, reports, reportSections, guestReports, guestReportSections, type Report, type InsertReport, type InsertReportSection, type InsertGuestReport, type InsertGuestReportSection } from "../drizzle/schema";
+import { InsertUser, users, reports, reportSections, guestReports, guestReportSections, referrals, type Report, type InsertReport, type InsertReportSection, type InsertGuestReport, type InsertGuestReportSection } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { PROMPT_EXECUTION_ORDER, PROMPT_META, QUICK_MODE_PROMPTS, type ReportMode } from "../shared/types";
 
@@ -324,4 +324,114 @@ export async function updateGuestReportQualityCheck(reportId: number, results: u
   if (!db) throw new Error("Database not available");
 
   await db.update(guestReports).set({ qualityCheckResults: results }).where(eq(guestReports.id, reportId));
+}
+
+// ==================== Referral & Credits System ====================
+
+/** Generate a random 8-character alphanumeric referral code */
+function generateReferralCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // exclude confusing chars (0,O,1,I)
+  let code = "";
+  for (let i = 0; i < 8; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
+
+/** Get or create a referral code for a user */
+export async function getOrCreateReferralCode(userId: number): Promise<string> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const [user] = await db.select({ referralCode: users.referralCode }).from(users).where(eq(users.id, userId)).limit(1);
+  if (user?.referralCode) return user.referralCode;
+
+  // Generate a unique code
+  let code = generateReferralCode();
+  let attempts = 0;
+  while (attempts < 10) {
+    const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.referralCode, code)).limit(1);
+    if (!existing) break;
+    code = generateReferralCode();
+    attempts++;
+  }
+
+  await db.update(users).set({ referralCode: code }).where(eq(users.id, userId));
+  return code;
+}
+
+/** Find a user by their referral code */
+export async function getUserByReferralCode(code: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const [user] = await db.select({ id: users.id, name: users.name, credits: users.credits }).from(users).where(eq(users.referralCode, code)).limit(1);
+  return user ?? null;
+}
+
+/** Get a user's current credits balance */
+export async function getUserCredits(userId: number): Promise<number> {
+  const db = await getDb();
+  if (!db) return 0;
+  const [user] = await db.select({ credits: users.credits }).from(users).where(eq(users.id, userId)).limit(1);
+  return user?.credits ?? 0;
+}
+
+/** Add credits to a user */
+export async function addUserCredits(userId: number, amount: number): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(users).set({ credits: sql`${users.credits} + ${amount}` }).where(eq(users.id, userId));
+}
+
+/** Deduct 1 credit from a user. Returns true if successful, false if insufficient credits */
+export async function deductUserCredit(userId: number): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  const [user] = await db.select({ credits: users.credits }).from(users).where(eq(users.id, userId)).limit(1);
+  if (!user || user.credits <= 0) return false;
+  await db.update(users).set({ credits: sql`${users.credits} - 1` }).where(eq(users.id, userId));
+  return true;
+}
+
+/** Process a referral: create referral record and reward both parties with 1 credit each */
+export async function processReferral(referrerId: number, refereeId: number): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+
+  // Check if referee was already referred by someone
+  const [existing] = await db.select({ id: referrals.id }).from(referrals).where(eq(referrals.refereeId, refereeId)).limit(1);
+  if (existing) return false; // already processed
+
+  // Create referral record
+  await db.insert(referrals).values({
+    referrerId,
+    refereeId,
+    referrerRewarded: true,
+    refereeRewarded: true,
+  });
+
+  // Reward both parties
+  await addUserCredits(referrerId, 1);
+  await addUserCredits(refereeId, 1);
+
+  return true;
+}
+
+/** Get referral history for a user (who they invited) */
+export async function getReferralHistory(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db
+    .select({
+      id: referrals.id,
+      refereeId: referrals.refereeId,
+      refereeName: users.name,
+      referrerRewarded: referrals.referrerRewarded,
+      createdAt: referrals.createdAt,
+    })
+    .from(referrals)
+    .leftJoin(users, eq(referrals.refereeId, users.id))
+    .where(eq(referrals.referrerId, userId))
+    .orderBy(desc(referrals.createdAt));
+  return rows;
 }

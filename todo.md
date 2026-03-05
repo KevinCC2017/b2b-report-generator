@@ -90,3 +90,11 @@
 - [x] Feature: PPT内测预告 - 邮筱提交表单+成功状态
 - [x] Feature: PPT内测预告 - 管理员查看waitlist名单
 - [x] UI: 首页Landing Page底部footer添加 "Developer: Kevin Zhu" 署名
+- [x] Feature: 推荐注册 - 数据库schema（referrals表 + users.credits字段）
+- [x] Feature: 推荐注册 - 后端生成专属邀请码/链接
+- [x] Feature: 推荐注册 - 注册时处理邀请码，双方各奖励1次Credits
+- [x] Feature: 推荐注册 - Credits查询和消耗tRPC路由
+- [x] Feature: 推荐注册 - 前端邀请链接生成页面（含复制按鈕）
+- [x] Feature: 推荐注册 - 侧边栏实时显示剩余Credits
+- [x] Feature: 推荐注册 - 邀请记录历史页面
+- [x] Tests: 推荐注册系统测试（55个测试全部通过）
