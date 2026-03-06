@@ -108,3 +108,8 @@
 - [x] Feature: 用户反馈 - 前端反馈按鈕+弹窗表单
 - [x] Feature: 用户反馈 - 提交后自动通知Owner
 - [x] Tests: 多平台API支持和反馈系统测试（69个测试全部通过）
+- [x] Feature: Token消耗显示 - 设计消耗量计算模式（简版vs完整版）
+- [x] Feature: Token消耗显示 - 后端tRPC接口计算预计消耗
+- [x] Feature: Token消耗显示 - 前端表单显示预计消耗量
+- [x] Feature: Token消耗显示 - 简版预计消耗 5,000 tokens、完整版 15,000 tokens
+- [x] Tests: Token消耗显示相关测试（76个测试全部通过）

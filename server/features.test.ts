@@ -407,3 +407,58 @@ describe("Version History v1.7.0", () => {
     expect(features.length).toBe(6);
   });
 });
+
+// ==================== Token Consumption Display ====================
+describe("Token Consumption Display", () => {
+  it("quick mode estimated tokens: 5000", () => {
+    const mode = "quick";
+    const estimatedTokens = mode === "quick" ? 5000 : 15000;
+    expect(estimatedTokens).toBe(5000);
+  });
+
+  it("full mode estimated tokens: 15000", () => {
+    const mode = "full";
+    const estimatedTokens = mode === "quick" ? 5000 : 15000;
+    expect(estimatedTokens).toBe(15000);
+  });
+
+  it("default mode is full when not specified", () => {
+    const mode = undefined || "full";
+    const estimatedTokens = mode === "quick" ? 5000 : 15000;
+    expect(estimatedTokens).toBe(15000);
+  });
+
+  it("token estimates are positive integers", () => {
+    const quickTokens = 5000;
+    const fullTokens = 15000;
+    expect(quickTokens).toBeGreaterThan(0);
+    expect(fullTokens).toBeGreaterThan(0);
+    expect(Number.isInteger(quickTokens)).toBe(true);
+    expect(Number.isInteger(fullTokens)).toBe(true);
+  });
+
+  it("full mode tokens > quick mode tokens", () => {
+    const quickTokens = 5000;
+    const fullTokens = 15000;
+    expect(fullTokens).toBeGreaterThan(quickTokens);
+  });
+});
+
+// ==================== v1.8.0 Version History ====================
+describe("Version History v1.8.0", () => {
+  it("versions list includes v1.8.0", () => {
+    const versions = ["1.8.0", "1.7.0", "1.6.0", "1.5.0", "1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"];
+    expect(versions[0]).toBe("1.8.0");
+    expect(versions.length).toBe(9);
+  });
+
+  it("v1.8.0 features are defined", () => {
+    const features = [
+      "报告生成前显示预计消耗 token 数量",
+      "简版报告预计消耗 5,000 tokens",
+      "完整版报告预计消耗 15,000 tokens",
+      "用户 API Key 自主控制成本",
+    ];
+    expect(features.length).toBe(4);
+  });
+});

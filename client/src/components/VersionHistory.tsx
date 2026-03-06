@@ -16,6 +16,18 @@ interface VersionEntry {
 
 const VERSION_HISTORY: VersionEntry[] = [
   {
+    version: "1.8.0",
+    date: "2026-03-06",
+    title: "Token 消耗显示",
+    type: "feature",
+    items: [
+      "报告生成前显示预计消耗的用户 API token 数量",
+      "简版报告预计消耗 5,000 tokens",
+      "完整版报告预计消耗 15,000 tokens",
+      "用户 API Key 自主控制成本，消耗来自用户自己的账户",
+    ],
+  },
+  {
     version: "1.7.0",
     date: "2026-03-06",
     title: "多模型 API 支持 & 用户反馈",

@@ -244,6 +244,9 @@ function ReportForm({
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     6 个核心章节 · 约 1 分钟<br />适合快速了解市场概况
                   </p>
+                  <div className="mt-2 pt-2 border-t border-border/20">
+                    <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">预计消耗: 5,000 tokens</p>
+                  </div>
                   {form.reportMode === "quick" && (
                     <div className="absolute top-2 right-2">
                       <CheckCircle2 className="h-4 w-4 text-primary" />
@@ -266,6 +269,9 @@ function ReportForm({
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     17 个章节 · 约 3 分钟<br />深度分析，全面决策支撑
                   </p>
+                  <div className="mt-2 pt-2 border-t border-border/20">
+                    <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">预计消耗: 15,000 tokens</p>
+                  </div>
                   {form.reportMode === "full" && (
                     <div className="absolute top-2 right-2">
                       <CheckCircle2 className="h-4 w-4 text-primary" />

@@ -442,6 +442,14 @@ export const appRouter = router({
         return { report, sections };
       }),
 
+    calculateTokenEstimate: protectedProcedure
+      .input(z.object({ reportMode: z.enum(["quick", "full"]).optional() }))
+      .query(async ({ input }) => {
+        const mode = input.reportMode || "full";
+        const estimatedTokens = mode === "quick" ? 5000 : 15000;
+        return { estimatedTokens, mode };
+      }),
+
     delete: protectedProcedure
       .input(z.object({ reportId: z.number() }))
       .mutation(async ({ ctx, input }) => {
