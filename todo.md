@@ -98,3 +98,13 @@
 - [x] Feature: 推荐注册 - 侧边栏实时显示剩余Credits
 - [x] Feature: 推荐注册 - 邀请记录历史页面
 - [x] Tests: 推荐注册系统测试（55个测试全部通过）
+- [x] Feature: 多平台API支持 - 扩展支持DeepSeek/Kimi/MiniMax/豆包
+- [x] Feature: 多平台API支持 - 更新DB schema存储provider字段
+- [x] Feature: 多平台API支持 - 后端统一API调用适配层
+- [x] Feature: 多平台API支持 - 前端API Key设置页面支持多提供商切换
+- [x] Feature: 多平台API支持 - 每个提供商配置教程（获取步骤+链接）
+- [x] Feature: 用户反馈 - 数据库feedback表
+- [x] Feature: 用户反馈 - 后端tRPC接口（提交/查询）
+- [x] Feature: 用户反馈 - 前端反馈按鈕+弹窗表单
+- [x] Feature: 用户反馈 - 提交后自动通知Owner
+- [x] Tests: 多平台API支持和反馈系统测试（69个测试全部通过）

@@ -57,6 +57,20 @@
       "when": 1772708312114,
       "tag": "0007_right_william_stryker",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1772769311359,
+      "tag": "0008_wise_krista_starr",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1772769592736,
+      "tag": "0009_kind_bishop",
+      "breakpoints": true
     }
   ]
 }

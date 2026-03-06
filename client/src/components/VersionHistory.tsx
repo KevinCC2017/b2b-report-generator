@@ -16,6 +16,18 @@ interface VersionEntry {
 
 const VERSION_HISTORY: VersionEntry[] = [
   {
+    version: "1.7.0",
+    date: "2026-03-06",
+    title: "多模型 API 支持 & 用户反馈",
+    type: "feature",
+    items: [
+      "新增 DeepSeek、Kimi（月之暗面）、MiniMax、豆包 API 支持",
+      "每个 API 提供商均附带详细获取教程（含步骤截图指引）",
+      "全站浮动反馈按钮：支持 Bug 报告、功能建议、好评、一般反馈",
+      "反馈提交后自动通知 Owner，支持匿名和实名反馈",
+    ],
+  },
+  {
     version: "1.6.0",
     date: "2026-03-05",
     title: "推荐好友 & Credits 额度系统",

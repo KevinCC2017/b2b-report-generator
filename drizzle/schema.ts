@@ -7,8 +7,12 @@ export const users = mysqlTable("users", {
   email: varchar("email", { length: 320 }),
   loginMethod: varchar("loginMethod", { length: 64 }),
   role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
-  /** User's own Gemini API Key (encrypted) */
+  /** User's own Gemini API Key (encrypted) - legacy, kept for backward compat */
   geminiApiKey: text("geminiApiKey"),
+  /** Selected LLM provider */
+  llmProvider: varchar("llmProvider", { length: 32 }).default("gemini"),
+  /** User's own LLM API Key for selected provider (encrypted) */
+  llmApiKey: text("llmApiKey"),
   /** Free generation credits earned via referrals */
   credits: int("credits").default(0).notNull(),
   /** Unique referral code for this user */
@@ -180,3 +184,24 @@ export const referrals = mysqlTable("referrals", {
 
 export type Referral = typeof referrals.$inferSelect;
 export type InsertReferral = typeof referrals.$inferInsert;
+
+/** User feedback submissions */
+export const feedbacks = mysqlTable("feedbacks", {
+  id: int("id").autoincrement().primaryKey(),
+  /** Authenticated user ID (null for anonymous) */
+  userId: int("userId"),
+  /** Feedback type: bug, feature, general, praise */
+  type: mysqlEnum("type", ["bug", "feature", "general", "praise"]).default("general").notNull(),
+  /** Feedback content */
+  content: text("content").notNull(),
+  /** User's contact email (optional) */
+  email: varchar("email", { length: 320 }),
+  /** Current page URL when feedback was submitted */
+  pageUrl: varchar("pageUrl", { length: 500 }),
+  /** Whether owner has reviewed this feedback */
+  reviewed: boolean("reviewed").default(false),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Feedback = typeof feedbacks.$inferSelect;
+export type InsertFeedback = typeof feedbacks.$inferInsert;

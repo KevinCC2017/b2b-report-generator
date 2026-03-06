@@ -15,6 +15,8 @@ import {
   updateReportQualityCheck,
   saveUserApiKey,
   getUserApiKey,
+  getUserApiKeyAndProvider,
+  getUserLLMProvider,
   deleteUserApiKey,
   hasUserApiKey,
   getGuestReportCountByIp,
@@ -32,8 +34,12 @@ import {
   deductUserCredit,
   processReferral,
   getReferralHistory,
+  getDb,
 } from "./db";
+import { feedbacks } from "../drizzle/schema";
+import { notifyOwner } from "./_core/notification";
 import { callGemini, validateGeminiKey, type GeminiMessage } from "./gemini";
+import { callLLMProvider, validateProviderKey, PROVIDER_CONFIGS, type LLMProvider } from "./llmProviders";
 import { invokeLLM, type Message as LLMMessage } from "./_core/llm";
 import { getPromptForSection, buildSystemMessage } from "./promptTemplates";
 import { PROMPT_EXECUTION_ORDER, PROMPT_META, type ReportVariables, type QualityIssue, type ReportMode, QUICK_MODE_PROMPTS, QUICK_MODE_PARALLEL_BATCH, QUICK_MODE_FINAL, FULL_MODE_BATCH_1, FULL_MODE_BATCH_2, FULL_MODE_BATCH_3, FULL_MODE_BATCH_4, getExecutionOrder } from "../shared/types";
@@ -130,16 +136,16 @@ function runQualityCheck(sections: Array<{ promptNumber: number; title: string; 
   return issues;
 }
 
-/** Get user's API key or throw error */
-async function requireApiKey(userId: number): Promise<string> {
-  const apiKey = await getUserApiKey(userId);
-  if (!apiKey) {
+/** Get user's API key and provider or throw error */
+async function requireApiKey(userId: number): Promise<{ apiKey: string; provider: LLMProvider }> {
+  const result = await getUserApiKeyAndProvider(userId);
+  if (!result) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
-      message: "请先在设置页面配置你的 Gemini API Key",
+      message: "请先在设置页面配置你的 API Key",
     });
   }
-  return apiKey;
+  return { apiKey: result.apiKey, provider: (result.provider || "gemini") as LLMProvider };
 }
 
 /** Extract client IP from request */
@@ -212,47 +218,61 @@ export const appRouter = router({
     }),
   }),
 
-  /** API Key management */
+   /** API Key management */
   apiKey: router({
     getStatus: protectedProcedure.query(async ({ ctx }) => {
       const has = await hasUserApiKey(ctx.user.id);
       if (!has) {
-        return { hasKey: false, maskedKey: null, isValid: null };
+        return { hasKey: false, maskedKey: null, isValid: null, provider: "gemini" as string };
       }
-      const key = await getUserApiKey(ctx.user.id);
+      const result = await getUserApiKeyAndProvider(ctx.user.id);
+      const key = result?.apiKey || null;
       const masked = key ? key.slice(0, 6) + "..." + key.slice(-4) : null;
-      return { hasKey: true, maskedKey: masked, isValid: null as boolean | null };
+      return { hasKey: true, maskedKey: masked, isValid: null as boolean | null, provider: result?.provider || "gemini" };
     }),
-
     save: protectedProcedure
-      .input(z.object({ apiKey: z.string().min(1, "API Key不能为空") }))
+      .input(z.object({ apiKey: z.string().min(1, "API Key不能为空"), provider: z.string().default("gemini") }))
       .mutation(async ({ ctx, input }) => {
-        const validation = await validateGeminiKey(input.apiKey);
+        const provider = (input.provider || "gemini") as LLMProvider;
+        const validation = await validateProviderKey(provider, input.apiKey);
         if (!validation.valid) {
           throw new TRPCError({
             code: "BAD_REQUEST",
             message: validation.error || "API Key验证失败",
           });
         }
-        await saveUserApiKey(ctx.user.id, input.apiKey);
+        await saveUserApiKey(ctx.user.id, input.apiKey, provider);
         return { success: true };
       }),
-
     test: protectedProcedure.mutation(async ({ ctx }) => {
-      const key = await getUserApiKey(ctx.user.id);
-      if (!key) {
+      const result = await getUserApiKeyAndProvider(ctx.user.id);
+      if (!result) {
         return { valid: false, error: "未配置 API Key" };
       }
-      const result = await validateGeminiKey(key);
-      return { valid: result.valid, error: result.error || null };
+      const validation = await validateProviderKey(result.provider as LLMProvider, result.apiKey);
+      return { valid: validation.valid, error: validation.error || null };
     }),
-
     remove: protectedProcedure.mutation(async ({ ctx }) => {
       await deleteUserApiKey(ctx.user.id);
       return { success: true };
     }),
+    getProviders: publicProcedure.query(() => {
+      return Object.values(PROVIDER_CONFIGS).map(p => ({
+        id: p.id,
+        name: p.name,
+        shortName: p.shortName,
+        description: p.description,
+        freeQuota: p.freeQuota,
+        costPerReport: p.costPerReport,
+        speed: p.speed,
+        badge: p.badge || null,
+        color: p.color,
+        getKeyUrl: p.getKeyUrl,
+        apiKeyPlaceholder: p.apiKeyPlaceholder,
+        steps: p.steps,
+      }));
+    }),
   }),
-
   /** ==================== Guest (Free Trial) Routes ==================== */
   guest: router({
     /** Check if guest has remaining trial */
@@ -460,7 +480,8 @@ export const appRouter = router({
 
         try {
           const messages = buildGeminiMessages(vars, section, sections);
-          const content = await callGemini({ apiKey, messages, maxTokens: 8192 });
+          const llmMessages = messages.map((m: GeminiMessage) => ({ role: m.role as "system" | "user" | "assistant", content: m.content }));
+          const content = await callLLMProvider({ provider: apiKey.provider, apiKey: apiKey.apiKey, messages: llmMessages, maxTokens: 8192 });
 
           await updateSectionContent(section.id, content, "completed");
           return { success: true, content };
@@ -482,7 +503,7 @@ export const appRouter = router({
 
         await updateReportStatus(input.reportId, "generating", 0);
 
-        generateAllSections(input.reportId, apiKey).catch(err => {
+        generateAllSections(input.reportId, apiKey as { apiKey: string; provider: LLMProvider }).catch(err => {
           console.error("[Report Generation Error]", err);
           updateReportStatus(input.reportId, "error");
         });
@@ -723,6 +744,34 @@ export const appRouter = router({
       return { credits: await getUserCredits(ctx.user.id) };
     }),
   }),
+  /** ==================== Feedback Routes ==================== */
+  feedback: router({
+    /** Submit feedback (public - works for both guests and authenticated users) */
+    submit: publicProcedure
+      .input(z.object({
+        type: z.enum(["bug", "feature", "general", "praise"]),
+        content: z.string().min(5).max(2000),
+        email: z.string().email().optional(),
+        pageUrl: z.string().max(500).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await getDb();
+        const userId = ctx.user?.id ?? null;
+        await db!.insert(feedbacks).values({
+          userId,
+          type: input.type,
+          content: input.content,
+          email: input.email || null,
+          pageUrl: input.pageUrl || null,
+        });
+        // Notify owner
+        await notifyOwner({
+          title: `新用户反馈：${input.type === "bug" ? "🐛 Bug报告" : input.type === "feature" ? "✨ 功能建议" : input.type === "praise" ? "🌟 好评" : "💬 一般反馈"}`,
+          content: `${input.content}${input.email ? `\n\n联系邮箱：${input.email}` : ""}${input.pageUrl ? `\n页面：${input.pageUrl}` : ""}`,
+        });
+        return { success: true };
+      }),
+  }),
 });
 /** Build Gemini messagess for a section with context from prior sections */
 function buildGeminiMessages(
@@ -882,8 +931,8 @@ async function generateBatchParallel(
   }
 }
 
-/** Background function to generate all sections with parallel batches (authenticated, uses Gemini) */
-async function generateAllSections(reportId: number, apiKey: string) {
+/** Background function to generate all sections with parallel batches (authenticated, multi-provider) */
+async function generateAllSections(reportId: number, apiKeyInfo: { apiKey: string; provider: LLMProvider }) {
   const report = await getReportById(reportId);
   if (!report) throw new Error("Report not found");
 
@@ -902,7 +951,8 @@ async function generateAllSections(reportId: number, apiKey: string) {
   let completedSoFar = 0;
 
   const callLLM = async (messages: GeminiMessage[], maxTokens: number) => {
-    return callGemini({ apiKey, messages, maxTokens });
+    const llmMessages = messages.map(m => ({ role: m.role as "system" | "user" | "assistant", content: m.content }));
+    return callLLMProvider({ provider: apiKeyInfo.provider, apiKey: apiKeyInfo.apiKey, messages: llmMessages, maxTokens });
   };
 
   for (const batch of batches) {

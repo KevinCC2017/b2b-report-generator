@@ -114,37 +114,63 @@ function deobfuscateApiKey(obfuscated: string): string {
   return result.toString("utf-8");
 }
 
-export async function saveUserApiKey(userId: number, apiKey: string): Promise<void> {
+export async function saveUserApiKey(userId: number, apiKey: string, provider: string = "gemini"): Promise<void> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
 
   const obfuscated = obfuscateApiKey(apiKey);
-  await db.update(users).set({ geminiApiKey: obfuscated }).where(eq(users.id, userId));
+  // Save to both new llmApiKey field and legacy geminiApiKey for backward compat
+  const updateData: Record<string, unknown> = { llmApiKey: obfuscated, llmProvider: provider };
+  if (provider === "gemini") updateData.geminiApiKey = obfuscated;
+  await db.update(users).set(updateData as any).where(eq(users.id, userId));
 }
 
 export async function getUserApiKey(userId: number): Promise<string | null> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
 
-  const result = await db.select({ geminiApiKey: users.geminiApiKey }).from(users).where(eq(users.id, userId)).limit(1);
-  if (result.length === 0 || !result[0].geminiApiKey) return null;
+  const result = await db.select({ llmApiKey: users.llmApiKey, geminiApiKey: users.geminiApiKey }).from(users).where(eq(users.id, userId)).limit(1);
+  if (result.length === 0) return null;
+  // Prefer new llmApiKey, fall back to legacy geminiApiKey
+  const key = result[0].llmApiKey || result[0].geminiApiKey;
+  if (!key) return null;
+  return deobfuscateApiKey(key);
+}
 
-  return deobfuscateApiKey(result[0].geminiApiKey);
+export async function getUserApiKeyAndProvider(userId: number): Promise<{ apiKey: string; provider: string } | null> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.select({ llmApiKey: users.llmApiKey, llmProvider: users.llmProvider, geminiApiKey: users.geminiApiKey }).from(users).where(eq(users.id, userId)).limit(1);
+  if (result.length === 0) return null;
+  const key = result[0].llmApiKey || result[0].geminiApiKey;
+  if (!key) return null;
+  return {
+    apiKey: deobfuscateApiKey(key),
+    provider: result[0].llmProvider || "gemini",
+  };
+}
+
+export async function getUserLLMProvider(userId: number): Promise<string> {
+  const db = await getDb();
+  if (!db) return "gemini";
+  const result = await db.select({ llmProvider: users.llmProvider }).from(users).where(eq(users.id, userId)).limit(1);
+  return result[0]?.llmProvider || "gemini";
 }
 
 export async function deleteUserApiKey(userId: number): Promise<void> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
 
-  await db.update(users).set({ geminiApiKey: null }).where(eq(users.id, userId));
+  await db.update(users).set({ geminiApiKey: null, llmApiKey: null, llmProvider: "gemini" } as any).where(eq(users.id, userId));
 }
 
 export async function hasUserApiKey(userId: number): Promise<boolean> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
 
-  const result = await db.select({ geminiApiKey: users.geminiApiKey }).from(users).where(eq(users.id, userId)).limit(1);
-  return result.length > 0 && !!result[0].geminiApiKey;
+  const result = await db.select({ llmApiKey: users.llmApiKey, geminiApiKey: users.geminiApiKey }).from(users).where(eq(users.id, userId)).limit(1);
+  return result.length > 0 && !!(result[0].llmApiKey || result[0].geminiApiKey);
 }
 
 // ==================== Report CRUD ====================

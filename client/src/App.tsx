@@ -13,6 +13,7 @@ import Showcase from "./pages/Showcase";
 import ShowcaseDetail from "./pages/ShowcaseDetail";
 import Referral from "./pages/Referral";
 import DashboardLayout from "./components/DashboardLayout";
+import FeedbackWidget from "./components/FeedbackWidget";
 
 function Router() {
   return (
@@ -58,6 +59,7 @@ function App() {
             }}
           />
           <Router />
+          <FeedbackWidget />
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>

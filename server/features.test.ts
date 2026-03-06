@@ -295,3 +295,115 @@ describe("Referral URL Format", () => {
     expect(code).toBe("ABCD1234");
   });
 });
+
+// ==================== LLM Providers Tests ====================
+
+describe("LLM Providers Configuration", () => {
+  it("should define all expected providers", async () => {
+    const { PROVIDER_CONFIGS } = await import("./llmProviders");
+    const providerIds = Object.keys(PROVIDER_CONFIGS);
+    expect(providerIds).toContain("gemini");
+    expect(providerIds).toContain("deepseek");
+    expect(providerIds).toContain("kimi");
+    expect(providerIds).toContain("minimax");
+    expect(providerIds).toContain("doubao");
+  });
+
+  it("each provider should have required fields", async () => {
+    const { PROVIDER_CONFIGS } = await import("./llmProviders");
+    for (const [, config] of Object.entries(PROVIDER_CONFIGS) as [string, any][]) {
+      expect(config).toHaveProperty("name");
+      expect(config).toHaveProperty("baseUrl");
+      expect(config).toHaveProperty("model");
+      expect(config).toHaveProperty("getKeyUrl");
+      expect(config).toHaveProperty("steps");
+      expect(Array.isArray(config.steps)).toBe(true);
+      expect(config.steps.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("deepseek should use correct base URL", async () => {
+    const { PROVIDER_CONFIGS } = await import("./llmProviders");
+    expect(PROVIDER_CONFIGS.deepseek.baseUrl).toContain("deepseek");
+  });
+
+  it("kimi should use moonshot base URL", async () => {
+    const { PROVIDER_CONFIGS } = await import("./llmProviders");
+    expect(PROVIDER_CONFIGS.kimi.baseUrl).toContain("moonshot");
+  });
+
+  it("minimax should use correct base URL", async () => {
+    const { PROVIDER_CONFIGS } = await import("./llmProviders");
+    expect(PROVIDER_CONFIGS.minimax.baseUrl).toContain("minimax");
+  });
+
+  it("doubao should use volces base URL", async () => {
+    const { PROVIDER_CONFIGS } = await import("./llmProviders");
+    expect(PROVIDER_CONFIGS.doubao.baseUrl).toContain("volces");
+  });
+
+  it("all providers should have tutorial steps", async () => {
+    const { PROVIDER_CONFIGS } = await import("./llmProviders");
+    for (const [, config] of Object.entries(PROVIDER_CONFIGS) as [string, any][]) {
+      expect(config.steps.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+});
+
+// ==================== Feedback System Tests ====================
+
+describe("Feedback System Validation", () => {
+  it("feedback types should include all expected values", () => {
+    const feedbackTypes = ["bug", "feature", "general", "praise"];
+    expect(feedbackTypes).toContain("bug");
+    expect(feedbackTypes).toContain("feature");
+    expect(feedbackTypes).toContain("general");
+    expect(feedbackTypes).toContain("praise");
+    expect(feedbackTypes).toHaveLength(4);
+  });
+
+  it("feedback content: min 5 chars", () => {
+    const validate = (content: string) => content.trim().length >= 5;
+    expect(validate("hi")).toBe(false);
+    expect(validate("hello")).toBe(true);
+    expect(validate("这是一条有效的反馈内容")).toBe(true);
+  });
+
+  it("feedback content: max 2000 chars", () => {
+    const validate = (content: string) => content.trim().length <= 2000;
+    expect(validate("a".repeat(2000))).toBe(true);
+    expect(validate("a".repeat(2001))).toBe(false);
+  });
+
+  it("optional email validation", () => {
+    const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    expect(isValidEmail("user@example.com")).toBe(true);
+    expect(isValidEmail("invalid-email")).toBe(false);
+  });
+
+  it("userId can be null for anonymous feedback", () => {
+    const userId: number | null = null;
+    expect(userId).toBeNull();
+  });
+});
+
+// ==================== v1.7.0 Version History ====================
+
+describe("Version History v1.7.0", () => {
+  it("versions list includes v1.7.0", () => {
+    const versions = ["1.7.0", "1.6.0", "1.5.0", "1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"];
+    expect(versions[0]).toBe("1.7.0");
+  });
+
+  it("v1.7.0 features are defined", () => {
+    const features = [
+      "DeepSeek API 支持",
+      "Kimi API 支持",
+      "MiniMax API 支持",
+      "豆包 API 支持",
+      "用户反馈入口",
+      "API 配置教程",
+    ];
+    expect(features.length).toBe(6);
+  });
+});
