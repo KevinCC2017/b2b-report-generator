@@ -107,11 +107,14 @@ export function markdownToStyledHtml(
   /* Overlay for dynamic title text on cover */
   .cover-overlay {
     position: absolute;
-    bottom: 12%;
-    left: 5%;
-    right: 5%;
+    bottom: 8%;
+    left: 6%;
+    right: 6%;
     color: #fff;
     text-align: left;
+    background: linear-gradient(to top, rgba(0,0,0,0.55) 0%, transparent 100%);
+    padding: 24px 16px 16px;
+    border-radius: 4px;
   }
 
   .cover-overlay .cover-title {
@@ -366,7 +369,7 @@ export function markdownToStyledHtml(
 <div class="print-spacer no-print"></div>
 
 <div class="cover-page">
-  <img class="cover-img" src="https://d2xsxph8kpxj0f.cloudfront.net/310519663084268406/7MPz7YCeWc5FQmmdsmqS2Z/report_cover_4a8e5de3.png" alt="封面" />
+  <img class="cover-img" src="https://d2xsxph8kpxj0f.cloudfront.net/310519663084268406/7MPz7YCeWc5FQmmdsmqS2Z/report_cover_new_b13ca16c.png" alt="封面" />
   <div class="cover-overlay">
     <div class="cover-title">${meta.title}</div>
     <div class="cover-subtitle">${reportTypeLabel}线上营销机会洞察报告 · ${meta.targetRegion} · ${meta.date}</div>

@@ -100,7 +100,7 @@ const marketingStrategy = {
     expect(html).toContain(".cover-title");
     expect(html).toContain(".cover-overlay");
     // Should use CDN image URL for cover
-    expect(html).toContain("report_cover_4a8e5de3.png");
+    expect(html).toContain("report_cover_new_b13ca16c.png");
     expect(html).toContain("cloudfront.net");
   });
 
