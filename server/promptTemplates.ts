@@ -26,9 +26,10 @@ const PROMPT_TEMPLATES: Record<number, string> = {
 1. 所有数据必须标注来源，优先使用官方统计数据和权威机构报告。避免使用"预估"、"推测"等不确定表述，尽可能使用历史实际数据
 2. 国内场景分析要具体到省/重点城市层面，出海场景分析要具体到国家层面，避免泛泛而谈
 3. 案例必须是真实企业，提供可验证的信息
-4. 输出格式使用Markdown，数据尽量用表格呈现
-5. 语言风格专业但易读，面向企业客户和市场决策者，避免内向的表述（如"致研究院决策层"）
-6. 报告应该展现为独立的、面向外部受众的专业分析，而非内部沟通文件`,
+4. 输出格式使用纯 Markdown，数据尽量用表格呈现。严禁使用 LaTeX 语法（如 \\multirow、\\multicolumn、$...$、\\begin{table} 等），表格合并单元格时用普通文字或空白替代
+5. 语言风格专业但易读，面向企业客户和市场决策者，避免内向的表述（如“致研究院决策层”）
+6. 报告应该展现为独立的、面向外部受众的专业分析，而非内部沟通文件
+7. 表格格式必须严格遵守 Markdown 管道表格语法（| 列 | 列 |），每行单独占一行，不得使用任何 LaTeX 或 HTML 标签`,
 
   1: `请为《{{行业名称}}行业{{报告类型}}线上营销机会洞察报告》撰写执行摘要。
 
@@ -370,10 +371,10 @@ export function getPromptForSection(promptNumber: number, vars: ReportVariables)
 export function buildSystemMessage(vars: ReportVariables): string {
   const reportTypeLabel = vars.reportType === "domestic" ? "国内营销" : "出海营销";
   return `你是一位专业的B2B行业分析师。你正在为${vars.companyName}撰写一份关于${vars.industryNameCn}（${vars.industryNameEn}）行业的${reportTypeLabel}线上营销机会洞察报告。目标区域：${vars.targetRegion}。
-
 请严格遵循以下原则：
-1. 所有数据必须标注来源
-2. 使用Markdown格式输出，数据用表格呈现
-3. 语言风格专业但易读，面向企业决策者
-4. 案例必须是真实企业`;
+1. 所有数据必须标注来源，优先使用官方统计数据和权威机构报告
+2. 使用纯 Markdown 格式输出，数据用表格呈现。严禁使用 LaTeX 语法（\\multirow、\\multicolumn、$...$、\\begin{} 等）
+3. 表格必须使用纯 Markdown 管道语法（| 列 | 列 |），每行单独占一行
+4. 语言风格专业但易读，面向企业决策者，避免内向表述
+5. 案例必须是真实企业，提供可验证的信息`;;
 }

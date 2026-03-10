@@ -152,6 +152,12 @@ export default function ReportDetail() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {completedCount > 0 && report.status !== "generating" && (
+            <>
+              <PdfExportButton reportId={reportId} />
+              <ExportButton reportId={reportId} mode="full" label="Markdown" />
+            </>
+          )}
           {report.status !== "generating" && (
             <Button
               variant="outline"

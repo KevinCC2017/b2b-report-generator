@@ -79,6 +79,21 @@ function ReportForm({
       icon: <MapPin className="h-3.5 w-3.5" />,
       data: { industryNameCn: "数控机床", industryNameEn: "CNC Machine Tools", hsCode: "", reportType: "domestic" as const, targetRegion: "广东、江苏、浙江、山东", companyName: "" },
     },
+    {
+      label: "医疗器械（出海）",
+      icon: <Globe className="h-3.5 w-3.5" />,
+      data: { industryNameCn: "医疗器械", industryNameEn: "Medical Devices", hsCode: "9018", reportType: "overseas" as const, targetRegion: "东南亚、中东、拉丁美洲", companyName: "" },
+    },
+    {
+      label: "储能电池（出海）",
+      icon: <Globe className="h-3.5 w-3.5" />,
+      data: { industryNameCn: "储能电池", industryNameEn: "Energy Storage Battery", hsCode: "8507", reportType: "overseas" as const, targetRegion: "欧洲、北美、澳大利亚", companyName: "" },
+    },
+    {
+      label: "工业自动化（国内）",
+      icon: <MapPin className="h-3.5 w-3.5" />,
+      data: { industryNameCn: "工业自动化设备", industryNameEn: "Industrial Automation Equipment", hsCode: "", reportType: "domestic" as const, targetRegion: "长三角、珠三角、成渝双城群", companyName: "" },
+    },
   ];
 
   return (
@@ -180,11 +195,14 @@ function ReportForm({
                 </Label>
                 <Input
                   id="hsCode"
-                  placeholder="如：8481"
+                  placeholder="如：8481（阀门类）、9405（灯具类）"
                   value={form.hsCode}
                   onChange={(e) => setForm({ ...form, hsCode: e.target.value })}
                   className="bg-muted/30 border-border/30 focus:border-primary/50"
                 />
+                <p className="text-xs text-muted-foreground/50">
+                  海关商品编码，用于定位出口商品类目和全球贸易数据。可在 <a href="https://www.hscode.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">hscode.com</a> 查询
+                </p>
               </div>
             </div>
 
@@ -216,12 +234,15 @@ function ReportForm({
               </Label>
               <Input
                 id="companyName"
-                placeholder="如：XX科技"
+                placeholder="如：XX科技、中企集团研究院"
                 value={form.companyName}
                 onChange={(e) => setForm({ ...form, companyName: e.target.value })}
                 required
                 className="bg-muted/30 border-border/30 focus:border-primary/50"
               />
+              <p className="text-xs text-muted-foreground/50">
+                作为报告封面和免责条款中显示的发布机构名称，建议使用公司或研究机构的官方简称
+              </p>
             </div>
 
             {/* Report mode selection */}

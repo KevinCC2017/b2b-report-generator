@@ -98,7 +98,7 @@ export default function ReportList() {
                     )}
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2.5 flex-wrap">
                       <h3 className="font-semibold truncate group-hover:text-primary transition-colors">
                         {report.industryNameCn}
                       </h3>
@@ -108,6 +108,13 @@ export default function ReportList() {
                       </span>
                       <span className="text-xs px-2 py-0.5 rounded-full border border-border/30 text-muted-foreground bg-muted/30">
                         {report.reportType === "domestic" ? "国内" : "出海"}
+                      </span>
+                      <span className={`text-xs px-2 py-0.5 rounded-full border ${
+                        (report as any).reportMode === "quick"
+                          ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
+                          : "bg-primary/10 text-primary border-primary/20"
+                      }`}>
+                        {(report as any).reportMode === "quick" ? "简版 6章" : "完整版 17章"}
                       </span>
                     </div>
                     <p className="text-xs text-muted-foreground truncate mt-1">

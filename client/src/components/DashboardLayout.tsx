@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/sidebar";
 import { getLoginUrl } from "@/const";
 import { useIsMobile } from "@/hooks/useMobile";
-import { FilePlus, History, LogOut, PanelLeft, Settings, Sparkles, Key, Tag, Gift, Zap } from "lucide-react";
+import { FilePlus, History, LogOut, PanelLeft, Settings, Sparkles, Key, Tag, Gift, Zap, LayoutGrid } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -33,6 +33,7 @@ import VersionHistory from "./VersionHistory";
 const menuItems = [
   { icon: FilePlus, label: "新建报告", path: "/" },
   { icon: History, label: "历史报告", path: "/reports" },
+  { icon: LayoutGrid, label: "报告样本", path: "/showcase" },
   { icon: Gift, label: "推荐好友", path: "/referral" },
 ];
 
