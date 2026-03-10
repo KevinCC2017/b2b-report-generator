@@ -85,19 +85,22 @@ export function markdownToStyledHtml(
   .print-spacer { height: 56px; }
 
   /* Cover page - inspired by PPT design */
-  /* Cover & Back Cover: use PPT image as full page */
+  /* Cover & Back Cover: use PPT image as full A4 page */
   .cover-page {
-    width: 100%;
-    height: 100vh;
+    width: 210mm;
+    height: 297mm;
     position: relative;
     overflow: hidden;
     page-break-after: always;
+    margin: 0;
+    padding: 0;
   }
 
   .cover-page img.cover-img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center center;
     display: block;
   }
 
@@ -129,17 +132,20 @@ export function markdownToStyledHtml(
 
   /* Back cover */
   .back-cover-page {
-    width: 100%;
-    height: 100vh;
+    width: 210mm;
+    height: 297mm;
     position: relative;
     overflow: hidden;
     page-break-before: always;
+    margin: 0;
+    padding: 0;
   }
 
   .back-cover-page img.cover-img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center center;
     display: block;
   }
 
