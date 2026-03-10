@@ -382,7 +382,7 @@ ${bodyHtml}
 </div>
 
 <div class="back-cover-page">
-  <img class="cover-img" src="https://d2xsxph8kpxj0f.cloudfront.net/310519663084268406/7MPz7YCeWc5FQmmdsmqS2Z/report_backcover_c46508c9.png" alt="封底" />
+  <img class="cover-img" src="https://d2xsxph8kpxj0f.cloudfront.net/310519663084268406/7MPz7YCeWc5FQmmdsmqS2Z/report_cover_new_b13ca16c.png" alt="封底" />
 </div>
 
 <script>

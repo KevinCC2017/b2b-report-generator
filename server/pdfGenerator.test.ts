@@ -107,8 +107,8 @@ const marketingStrategy = {
   it("includes back cover page with PPT image", () => {
     const html = markdownToStyledHtml(sampleMarkdown, mockMeta);
     expect(html).toContain(".back-cover-page");
-    // Should use CDN image URL for back cover
-    expect(html).toContain("report_backcover_c46508c9.png");
+    // Should use CDN image URL for back cover (same as cover for visual consistency)
+    expect(html).toContain("report_cover_new_b13ca16c.png");
   });
 
   it("includes content area styling for headings", () => {
