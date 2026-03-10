@@ -149,3 +149,11 @@
 - [x] Feature: Prompt 2 - 使用实际历史数据，明确标注预测值
 - [x] Feature: Prompt 16 - 添加完善的免责声明和数据来源列表
 - [x] Tests: 所有测试通过（99个测试全部通过）
+
+## v1.12.0 - API 替换（免费试用 → KIMI CODE）
+
+- [ ] Audit: 识别所有免费试用 API 调用
+- [ ] Config: 配置 KIMI CODE API 密钥和端点
+- [ ] Feature: 替换 LLM 调用为 KIMI CODE API
+- [ ] Feature: 替换其他免费试用 API 为 KIMI CODE
+- [ ] Tests: 验证 API 替换效果
