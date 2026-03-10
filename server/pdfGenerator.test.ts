@@ -94,12 +94,21 @@ const marketingStrategy = {
     expect(html).toContain("page-break-after");
   });
 
-  it("includes cover page styling", () => {
+  it("includes cover page with PPT image", () => {
     const html = markdownToStyledHtml(sampleMarkdown, mockMeta);
     expect(html).toContain(".cover-page");
     expect(html).toContain(".cover-title");
-    expect(html).toContain(".cover-badge");
-    expect(html).toContain(".cover-meta");
+    expect(html).toContain(".cover-overlay");
+    // Should use CDN image URL for cover
+    expect(html).toContain("report_cover_4a8e5de3.png");
+    expect(html).toContain("cloudfront.net");
+  });
+
+  it("includes back cover page with PPT image", () => {
+    const html = markdownToStyledHtml(sampleMarkdown, mockMeta);
+    expect(html).toContain(".back-cover-page");
+    // Should use CDN image URL for back cover
+    expect(html).toContain("report_backcover_c46508c9.png");
   });
 
   it("includes content area styling for headings", () => {
@@ -181,9 +190,14 @@ const marketingStrategy = {
     expect(html).toContain("color: #fff");
   });
 
-  it("includes gradient background for cover page", () => {
+  it("includes cover overlay with report title and metadata", () => {
     const html = markdownToStyledHtml(sampleMarkdown, mockMeta);
-    expect(html).toContain("linear-gradient(135deg, #ff6b35 0%, #ff8c42 15%, #ffa500 25%, #87ceeb 50%, #0066cc 75%, #004da6 100%)");
+    // Cover overlay should contain the dynamic title
+    expect(html).toContain(mockMeta.title);
+    // Cover overlay should contain region info
+    expect(html).toContain(mockMeta.targetRegion);
+    // Cover overlay should contain date
+    expect(html).toContain(mockMeta.date);
   });
 
   it("includes link styling", () => {

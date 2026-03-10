@@ -32,8 +32,10 @@ export function markdownToStyledHtml(
   @media print {
     @page { size: A4; margin: 2cm 1.8cm 2.5cm 1.8cm; }
     @page :first { margin: 0; }
+    @page :last { margin: 0; }
     body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
     .cover-page { page-break-after: always; }
+    .back-cover-page { page-break-before: always; }
     .no-print { display: none !important; }
   }
 
@@ -83,89 +85,62 @@ export function markdownToStyledHtml(
   .print-spacer { height: 56px; }
 
   /* Cover page - inspired by PPT design */
+  /* Cover & Back Cover: use PPT image as full page */
   .cover-page {
     width: 100%;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    text-align: center;
-    background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 15%, #ffa500 25%, #87ceeb 50%, #0066cc 75%, #004da6 100%);
-    color: #fff;
-    padding: 3cm 2cm;
+    height: 100vh;
     position: relative;
     overflow: hidden;
+    page-break-after: always;
   }
 
-  .cover-page::before {
-    content: '';
+  .cover-page img.cover-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  /* Overlay for dynamic title text on cover */
+  .cover-overlay {
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 102, 204, 0.15);
-    pointer-events: none;
-  }
-
-  .cover-content {
-    position: relative;
-    z-index: 1;
-    max-width: 800px;
-  }
-
-  .cover-badge {
-    display: inline-block;
-    padding: 8px 24px;
-    border: 2px solid rgba(255, 255, 255, 0.6);
-    border-radius: 24px;
-    font-size: 11pt;
+    bottom: 12%;
+    left: 5%;
+    right: 5%;
     color: #fff;
-    letter-spacing: 1px;
-    margin-bottom: 40px;
-    font-weight: 500;
-    background: rgba(255, 255, 255, 0.1);
-    backdrop-filter: blur(10px);
+    text-align: left;
   }
 
-  .cover-title {
-    font-size: 32pt;
+  .cover-overlay .cover-title {
+    font-size: 28pt;
     font-weight: 700;
-    line-height: 1.4;
-    margin-bottom: 20px;
+    line-height: 1.3;
     color: #fff;
-    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    text-shadow: 0 2px 12px rgba(0,0,0,0.5);
+    margin-bottom: 8px;
   }
 
-  .cover-subtitle {
-    font-size: 16pt;
-    color: rgba(255, 255, 255, 0.95);
-    margin-bottom: 50px;
+  .cover-overlay .cover-subtitle {
+    font-size: 13pt;
+    color: rgba(255,255,255,0.9);
     font-weight: 400;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+    text-shadow: 0 1px 6px rgba(0,0,0,0.4);
   }
 
-  .cover-divider {
-    width: 80px;
-    height: 3px;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.8), transparent);
-    margin: 30px auto;
+  /* Back cover */
+  .back-cover-page {
+    width: 100%;
+    height: 100vh;
+    position: relative;
+    overflow: hidden;
+    page-break-before: always;
   }
 
-  .cover-meta {
-    font-size: 11pt;
-    color: rgba(255, 255, 255, 0.9);
-    line-height: 2.4;
-    background: rgba(255, 255, 255, 0.08);
-    padding: 24px 32px;
-    border-radius: 8px;
-    backdrop-filter: blur(10px);
-  }
-
-  .cover-meta strong { 
-    color: #fff;
-    font-weight: 600;
+  .back-cover-page img.cover-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
   }
 
   /* Content area */
@@ -385,17 +360,11 @@ export function markdownToStyledHtml(
 <div class="print-spacer no-print"></div>
 
 <div class="cover-page">
-  <div class="cover-content">
-    <div class="cover-badge">行业洞察报告</div>
+  <img class="cover-img" src="https://d2xsxph8kpxj0f.cloudfront.net/310519663084268406/7MPz7YCeWc5FQmmdsmqS2Z/report_cover_4a8e5de3.png" alt="封面" />
+  <div class="cover-overlay">
     <div class="cover-title">${meta.title}</div>
-    <div class="cover-subtitle">线上营销机会洞察报告</div>
-    <div class="cover-divider"></div>
-    <div class="cover-meta">
-      <strong>报告类型</strong>：${reportTypeLabel}<br>
-      <strong>目标区域</strong>：${meta.targetRegion}<br>
-      <strong>出品方</strong>：${meta.companyName}<br>
-      <strong>生成日期</strong>：${meta.date}
-    </div>
+    <div class="cover-subtitle">${reportTypeLabel}线上营销机会洞察报告 · ${meta.targetRegion} · ${meta.date}</div>
+    <div class="cover-company" style="font-size:10pt;color:rgba(255,255,255,0.85);margin-top:8px;">${meta.companyName}</div>
   </div>
 </div>
 
@@ -403,9 +372,8 @@ export function markdownToStyledHtml(
 ${bodyHtml}
 </div>
 
-<div class="page-footer no-print" style="display: none;">
-  <div class="page-footer-left">${meta.companyName} · 行业白皮书</div>
-  <div class="page-footer-right">${meta.date}</div>
+<div class="back-cover-page">
+  <img class="cover-img" src="https://d2xsxph8kpxj0f.cloudfront.net/310519663084268406/7MPz7YCeWc5FQmmdsmqS2Z/report_backcover_c46508c9.png" alt="封底" />
 </div>
 
 <script>
