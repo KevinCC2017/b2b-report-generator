@@ -386,15 +386,26 @@ ${bodyHtml}
 </div>
 
 <script>
-  // Auto-trigger print dialog after fonts load
-  document.fonts.ready.then(function() {
-    // Small delay to ensure rendering is complete
+  // Wait for all images and fonts to load before printing
+  function waitForImages() {
+    const images = document.querySelectorAll('img');
+    const promises = Array.from(images).map(function(img) {
+      if (img.complete) return Promise.resolve();
+      return new Promise(function(resolve) {
+        img.onload = resolve;
+        img.onerror = resolve; // resolve even on error to avoid blocking
+      });
+    });
+    return Promise.all(promises);
+  }
+
+  Promise.all([document.fonts.ready, waitForImages()]).then(function() {
+    // Extra delay to ensure full render after images load
     setTimeout(function() {
-      // Only auto-print if opened as a popup
       if (window.opener) {
         window.print();
       }
-    }, 500);
+    }, 1200);
   });
 </script>
 
